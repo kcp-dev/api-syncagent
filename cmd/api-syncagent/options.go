@@ -19,6 +19,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/spf13/pflag"
 
@@ -82,6 +83,10 @@ type Options struct {
 	// WorkerCount is the number of concurrent workers of each controller: of every
 	// sync controller (one per PublishedResource) and of the APIResourceSchema controller.
 	WorkerCount int
+
+	// CacheSyncTimeout is how long each sync controller waits for its caches to
+	// sync before it gives up.
+	CacheSyncTimeout time.Duration
 }
 
 func NewOptions() *Options {
@@ -91,6 +96,7 @@ func NewOptions() *Options {
 		MetricsAddr:               "127.0.0.1:8085",
 		EnableServerSideApply:     false,
 		WorkerCount:               4,
+		CacheSyncTimeout:          2 * time.Minute,
 	}
 }
 
@@ -110,6 +116,7 @@ func (o *Options) AddFlags(flags *pflag.FlagSet) {
 	flags.StringSliceVar(&o.DisabledControllers, "disabled-controllers", o.DisabledControllers, fmt.Sprintf("comma-separated list of controllers (out of %v) to disable (can be given multiple times)", sets.List(availableControllers)))
 	flags.BoolVar(&o.EnableServerSideApply, "enable-server-side-apply", o.EnableServerSideApply, "use Kubernetes Server-Side Apply when writing synchronized objects to the local cluster (recommended; preserves fields owned by other controllers such as Crossplane's claim binder)")
 	flags.IntVar(&o.WorkerCount, "worker-count", o.WorkerCount, "number of concurrent workers of each sync controller (and of the APIResourceSchema controller)")
+	flags.DurationVar(&o.CacheSyncTimeout, "cache-sync-timeout", o.CacheSyncTimeout, "how long each sync controller waits for its caches to sync before the start attempt fails and is retried (increase for PublishedResources with many objects)")
 }
 
 func (o *Options) Validate() error {
@@ -145,6 +152,10 @@ func (o *Options) Validate() error {
 		if _, err := labels.Parse(s); err != nil {
 			errs = append(errs, fmt.Errorf("invalid --published-resource-selector %q: %w", s, err))
 		}
+	}
+
+	if o.CacheSyncTimeout <= 0 {
+		errs = append(errs, errors.New("--cache-sync-timeout must be greater than zero"))
 	}
 
 	disabled := sets.New(o.DisabledControllers...)
