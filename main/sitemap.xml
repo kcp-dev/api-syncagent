@@ -31,6 +31,12 @@
         <xhtml:link rel="alternate" hreflang="en" href="https://docs.kcp.io/api-syncagent/main/kube-bind/"/>
     </url>
     <url>
+        <loc>https://docs.kcp.io/api-syncagent/main/troubleshooting/</loc>
+        <lastmod>2026-11-30</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://docs.kcp.io/api-syncagent/main/troubleshooting/"/>
+    </url>
+    <url>
         <loc>https://docs.kcp.io/api-syncagent/main/contributing/metadata/</loc>
         <lastmod>2026-11-30</lastmod>
         <changefreq>daily</changefreq>
