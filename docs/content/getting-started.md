@@ -196,6 +196,13 @@ due to the inner workings of the Agent they will still be watched (cached) clust
 tighten permissions on `create`/`update` operations to certain namespaces, but `watch` permissions
 need to be granted cluster-wide.
 
+Secrets are the exception. When all Secrets that your PublishedResources use (as the primary
+resource or as related resources) live in known namespaces, start the Agent with
+`--secret-namespaces=<ns1>,<ns2>`. The Agent then caches Secrets only in these namespaces and in
+its own namespace (`--namespace`), so a `Role` and `RoleBinding` per namespace are enough to grant
+`get`, `list` and `watch` on Secrets. A Secret in any other namespace cannot be read by the Agent.
+Without the flag, Secrets are cached cluster-wide.
+
 ### kcp RBAC
 
 The Helm chart is installed on the service cluster and so cannot provision the necessary RBAC for

@@ -83,3 +83,50 @@ func TestCacheSyncTimeoutFlag(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateSecretNamespaces(t *testing.T) {
+	testcases := []struct {
+		name             string
+		secretNamespaces []string
+		valid            bool
+	}{
+		{
+			name:  "no namespaces given",
+			valid: true,
+		},
+		{
+			name:             "valid namespaces",
+			secretNamespaces: []string{"sample-space", "kcp-system"},
+			valid:            true,
+		},
+		{
+			name:             "empty namespace",
+			secretNamespaces: []string{""},
+			valid:            false,
+		},
+		{
+			name:             "invalid namespace",
+			secretNamespaces: []string{"Not_A_Namespace"},
+			valid:            false,
+		},
+	}
+
+	for _, tc := range testcases {
+		t.Run(tc.name, func(t *testing.T) {
+			opts := NewOptions()
+			opts.Namespace = "kcp-system"
+			opts.KcpKubeconfig = "kcp.kubeconfig"
+			opts.APIExportEndpointSliceRef = "my-endpoint-slice"
+			opts.SecretNamespaces = tc.secretNamespaces
+
+			err := opts.Validate()
+			if tc.valid && err != nil {
+				t.Fatalf("Expected options to be valid, but got error: %v", err)
+			}
+
+			if !tc.valid && err == nil {
+				t.Fatal("Expected options to be invalid, but got no error.")
+			}
+		})
+	}
+}

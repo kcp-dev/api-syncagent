@@ -87,6 +87,11 @@ type Options struct {
 	// CacheSyncTimeout is how long each sync controller waits for its caches to
 	// sync before it gives up.
 	CacheSyncTimeout time.Duration
+
+	// SecretNamespaces restricts the local cache for Secrets to these namespaces. The
+	// agent's own Namespace is always included because the object state is stored there.
+	// When empty, Secrets are cached in all namespaces.
+	SecretNamespaces []string
 }
 
 func NewOptions() *Options {
@@ -114,6 +119,7 @@ func (o *Options) AddFlags(flags *pflag.FlagSet) {
 	flags.StringVar(&o.MetricsAddr, "metrics-address", o.MetricsAddr, "host and port to serve Prometheus metrics via /metrics (HTTP)")
 	flags.StringVar(&o.HealthAddr, "health-address", o.HealthAddr, "host and port to serve probes via /readyz and /healthz (HTTP)")
 	flags.StringSliceVar(&o.DisabledControllers, "disabled-controllers", o.DisabledControllers, fmt.Sprintf("comma-separated list of controllers (out of %v) to disable (can be given multiple times)", sets.List(availableControllers)))
+	flags.StringSliceVar(&o.SecretNamespaces, "secret-namespaces", o.SecretNamespaces, "comma-separated list of namespaces to which the Secret cache on the service cluster is restricted; the agent's own --namespace is always included (optional, by default Secrets are cached in all namespaces)")
 	flags.BoolVar(&o.EnableServerSideApply, "enable-server-side-apply", o.EnableServerSideApply, "use Kubernetes Server-Side Apply when writing synchronized objects to the local cluster (recommended; preserves fields owned by other controllers such as Crossplane's claim binder)")
 	flags.IntVar(&o.WorkerCount, "worker-count", o.WorkerCount, "number of concurrent workers of each sync controller (and of the APIResourceSchema controller)")
 	flags.DurationVar(&o.CacheSyncTimeout, "cache-sync-timeout", o.CacheSyncTimeout, "how long each sync controller waits for its caches to sync before the start attempt fails and is retried (increase for PublishedResources with many objects)")
@@ -156,6 +162,12 @@ func (o *Options) Validate() error {
 
 	if o.CacheSyncTimeout <= 0 {
 		errs = append(errs, errors.New("--cache-sync-timeout must be greater than zero"))
+	}
+
+	for _, namespace := range o.SecretNamespaces {
+		if e := validation.IsDNS1123Label(namespace); len(e) > 0 {
+			errs = append(errs, fmt.Errorf("invalid namespace %q in --secret-namespaces: %v", namespace, e))
+		}
 	}
 
 	disabled := sets.New(o.DisabledControllers...)

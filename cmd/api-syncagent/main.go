@@ -45,6 +45,8 @@ import (
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 	ctrlruntime "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/cache"
+	ctrlruntimeclient "sigs.k8s.io/controller-runtime/pkg/client"
 	ctrlruntimelog "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/manager"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
@@ -207,7 +209,11 @@ func run(ctx context.Context, log *zap.SugaredLogger, opts *Options) error {
 }
 
 func setupLocalManager(ctx context.Context, opts *Options) (manager.Manager, error) {
-	scheme := runtime.NewScheme()
+	scheme, err := newLocalScheme()
+	if err != nil {
+		return nil, err
+	}
+
 	restConfig := ctrlruntime.GetConfigOrDie()
 
 	if opts.KubeconfigHostOverride != "" {
@@ -222,8 +228,9 @@ func setupLocalManager(ctx context.Context, opts *Options) (manager.Manager, err
 		restConfig.TLSClientConfig.CAFile = opts.KubeconfigCAFileOverride
 	}
 
-	mgr, err := manager.New(restConfig, manager.Options{
+	return manager.New(restConfig, manager.Options{
 		Scheme: scheme,
+		Cache:  newLocalCacheOptions(opts),
 		BaseContext: func() context.Context {
 			return ctx
 		},
@@ -233,9 +240,10 @@ func setupLocalManager(ctx context.Context, opts *Options) (manager.Manager, err
 		LeaderElectionNamespace: opts.Namespace,
 		HealthProbeBindAddress:  opts.HealthAddr,
 	})
-	if err != nil {
-		return nil, err
-	}
+}
+
+func newLocalScheme() (*runtime.Scheme, error) {
+	scheme := runtime.NewScheme()
 
 	if err := corev1.AddToScheme(scheme); err != nil {
 		return nil, fmt.Errorf("failed to register local scheme %s: %w", corev1.SchemeGroupVersion, err)
@@ -249,7 +257,31 @@ func setupLocalManager(ctx context.Context, opts *Options) (manager.Manager, err
 		return nil, fmt.Errorf("failed to register local scheme %s: %w", syncagentv1alpha1.SchemeGroupVersion, err)
 	}
 
-	return mgr, nil
+	return scheme, nil
+}
+
+// newLocalCacheOptions returns the cache options for the local service cluster. When
+// --secret-namespaces is given, Secrets are only cached in those namespaces and in the
+// agent's own namespace, so that namespace-scoped RBAC is enough to list and watch them.
+// All other resources keep using the default (cluster-wide) cache.
+func newLocalCacheOptions(opts *Options) cache.Options {
+	if len(opts.SecretNamespaces) == 0 {
+		return cache.Options{}
+	}
+
+	namespaces := map[string]cache.Config{
+		opts.Namespace: {},
+	}
+
+	for _, namespace := range opts.SecretNamespaces {
+		namespaces[namespace] = cache.Config{}
+	}
+
+	return cache.Options{
+		ByObject: map[ctrlruntimeclient.Object]cache.ByObject{
+			&corev1.Secret{}: {Namespaces: namespaces},
+		},
+	}
 }
 
 func loadKubeconfig(filename string) (*rest.Config, error) {
