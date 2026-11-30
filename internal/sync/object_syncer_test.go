@@ -29,6 +29,8 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/util/sets"
+	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/client-go/tools/record"
 	ctrlruntimeclient "sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
@@ -108,12 +110,13 @@ func TestHandleDeletionUsesPropagationPolicy(t *testing.T) {
 				Build()
 
 			source := makeUnstructuredWithStatus("source", "default", nil)
-			source.SetFinalizers([]string{deletionFinalizer})
+			source.SetFinalizers([]string{testFinalizer})
 			now := metav1.Now()
 			source.SetDeletionTimestamp(&now)
 
 			syncer := objectSyncer{
 				blockSourceDeletion:       true,
+				finalizer:                 testFinalizer,
 				deletionPropagationPolicy: testcase.policy,
 				eventObjSide:              syncSideSource,
 			}
@@ -485,4 +488,156 @@ func TestEnsureDestMetadataPersisted(t *testing.T) {
 			t.Error("expected updated=false when there are no destLabels/destAnnotations")
 		}
 	})
+}
+
+func TestEnsureFinalizer(t *testing.T) {
+	const foreignFinalizer = "example.com/foreign"
+
+	longAgentName := strings.Repeat("a", 63)
+
+	testcases := []struct {
+		name            string
+		agentName       string
+		existing        []string
+		expectedUpdated bool
+		expected        []string
+	}{
+		{
+			name:            "adds the agent finalizer",
+			existing:        []string{foreignFinalizer},
+			expectedUpdated: true,
+			expected:        []string{foreignFinalizer, testFinalizer},
+		},
+		{
+			name:            "replaces the legacy finalizer",
+			existing:        []string{foreignFinalizer, legacyDeletionFinalizer},
+			expectedUpdated: true,
+			expected:        []string{foreignFinalizer, testFinalizer},
+		},
+		{
+			name:            "leaves the legacy finalizer alone once the agent finalizer exists",
+			existing:        []string{legacyDeletionFinalizer, testFinalizer},
+			expectedUpdated: false,
+			expected:        []string{legacyDeletionFinalizer, testFinalizer},
+		},
+		{
+			name:            "keeps finalizers of other agents",
+			existing:        []string{cleanupFinalizer("other-agent")},
+			expectedUpdated: true,
+			expected:        []string{cleanupFinalizer("other-agent"), testFinalizer},
+		},
+		{
+			name:            "supports maximum-length agent names",
+			agentName:       longAgentName,
+			existing:        []string{testFinalizer},
+			expectedUpdated: true,
+			expected:        []string{testFinalizer, cleanupFinalizer(longAgentName)},
+		},
+	}
+
+	for _, testcase := range testcases {
+		t.Run(testcase.name, func(t *testing.T) {
+			obj := makeUnstructuredWithStatus("obj", "default", nil)
+			obj.SetFinalizers(testcase.existing)
+
+			finalizer := testFinalizer
+			if testcase.agentName != "" {
+				finalizer = cleanupFinalizer(testcase.agentName)
+			}
+
+			if errs := validation.IsQualifiedName(finalizer); len(errs) > 0 {
+				t.Fatalf("invalid finalizer %q: %v", finalizer, errs)
+			}
+
+			client := newFakeClientBuilder().WithObjects(obj).Build()
+
+			updated, err := ensureFinalizer(t.Context(), zap.NewNop().Sugar(), client, obj, finalizer)
+			if err != nil {
+				t.Fatalf("ensureFinalizer returned an error: %v", err)
+			}
+
+			if updated != testcase.expectedUpdated {
+				t.Fatalf("expected updated=%v, got %v", testcase.expectedUpdated, updated)
+			}
+
+			assertFinalizers(t, client, obj, testcase.expected)
+		})
+	}
+}
+
+func TestHandleDeletionFinalizers(t *testing.T) {
+	otherAgentFinalizer := cleanupFinalizer("other-agent")
+
+	testcases := []struct {
+		name     string
+		deleting bool
+		expected []string
+	}{
+		{
+			name:     "forced deletion only removes the agent finalizer",
+			deleting: false,
+			expected: []string{legacyDeletionFinalizer, otherAgentFinalizer},
+		},
+		{
+			name:     "deletion of the source also removes the legacy finalizer",
+			deleting: true,
+			expected: []string{otherAgentFinalizer},
+		},
+	}
+
+	for _, testcase := range testcases {
+		t.Run(testcase.name, func(t *testing.T) {
+			source := makeUnstructuredWithStatus("source", "default", nil)
+			source.SetFinalizers([]string{legacyDeletionFinalizer, otherAgentFinalizer, testFinalizer})
+			if testcase.deleting {
+				now := metav1.Now()
+				source.SetDeletionTimestamp(&now)
+			}
+
+			sourceClient := newFakeClientBuilder().WithObjects(source).Build()
+
+			syncer := objectSyncer{
+				blockSourceDeletion: true,
+				finalizer:           testFinalizer,
+				forceDelete:         !testcase.deleting,
+				eventObjSide:        syncSideSource,
+			}
+			ctx := WithEventRecorder(t.Context(), record.NewFakeRecorder(10))
+
+			requeue, err := syncer.handleDeletion(ctx, zap.NewNop().Sugar(), syncSide{client: sourceClient, object: source}, syncSide{})
+			if err != nil {
+				t.Fatalf("handleDeletion returned an error: %v", err)
+			}
+
+			if !requeue {
+				t.Fatal("expected a requeue after removing the finalizer")
+			}
+
+			assertFinalizers(t, sourceClient, source, testcase.expected)
+
+			requeue, err = syncer.handleDeletion(ctx, zap.NewNop().Sugar(), syncSide{client: sourceClient, object: source}, syncSide{})
+			if err != nil {
+				t.Fatalf("handleDeletion returned an error: %v", err)
+			}
+
+			if requeue {
+				t.Fatal("expected no requeue once the agent finalizer is gone")
+			}
+		})
+	}
+}
+
+func assertFinalizers(t *testing.T, client ctrlruntimeclient.Client, obj *unstructured.Unstructured, expected []string) {
+	t.Helper()
+
+	current := &unstructured.Unstructured{}
+	current.SetGroupVersionKind(obj.GroupVersionKind())
+
+	if err := client.Get(t.Context(), ctrlruntimeclient.ObjectKeyFromObject(obj), current); err != nil {
+		t.Fatalf("failed to get object: %v", err)
+	}
+
+	if !sets.New(current.GetFinalizers()...).Equal(sets.New(expected...)) {
+		t.Fatalf("expected finalizers %v, got %v", expected, current.GetFinalizers())
+	}
 }

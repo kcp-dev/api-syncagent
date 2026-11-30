@@ -1680,7 +1680,7 @@ func TestDeletePrimaryWithRelatedKcpResource(t *testing.T) {
 			return false, nil
 		}
 		for _, f := range secret.Finalizers {
-			if f == "syncagent.kcp.io/cleanup" {
+			if f == agentFinalizer("bob") {
 				return true, nil
 			}
 		}
@@ -1710,7 +1710,7 @@ func TestDeletePrimaryWithRelatedKcpResource(t *testing.T) {
 			return false, nil
 		}
 		for _, f := range secret.Finalizers {
-			if f == "syncagent.kcp.io/cleanup" {
+			if f == agentFinalizer("bob") {
 				return false, nil
 			}
 		}

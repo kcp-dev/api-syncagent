@@ -56,6 +56,7 @@ type objectSyncer struct {
 	syncStatusForward bool
 	// whether or not to add/expect a finalizer on the source
 	blockSourceDeletion bool
+	finalizer           string
 	// whether or not to place sync-related metadata on the destination object
 	metadataOnDestination bool
 	// destLabels are additional labels stamped onto the destination object on every apply.
@@ -124,7 +125,7 @@ func (s *objectSyncer) Sync(ctx context.Context, log *zap.SugaredLogger, source,
 
 	// add finalizer to source object so that we never orphan the destination object
 	if s.blockSourceDeletion {
-		updated, err := ensureFinalizer(ctx, log, source.client, source.object, deletionFinalizer)
+		updated, err := ensureFinalizer(ctx, log, source.client, source.object, s.finalizer)
 		if err != nil {
 			return false, fmt.Errorf("failed to add cleanup finalizer to source object: %w", err)
 		}
@@ -647,7 +648,12 @@ func (s *objectSyncer) handleDeletion(ctx context.Context, log *zap.SugaredLogge
 	}
 
 	// the destination object is gone, we can release the source one
-	updated, err := removeFinalizer(ctx, log, source.client, source.object, deletionFinalizer)
+	finalizers := []string{s.finalizer}
+	if source.object.GetDeletionTimestamp() != nil {
+		finalizers = append(finalizers, legacyDeletionFinalizer)
+	}
+
+	updated, err := removeFinalizers(ctx, log, source.client, source.object, finalizers...)
 	if err != nil {
 		return false, fmt.Errorf("failed to remove cleanup finalizer from source object: %w", err)
 	}
