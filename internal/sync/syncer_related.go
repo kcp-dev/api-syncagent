@@ -39,6 +39,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/selection"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/sets"
 	ctrlruntimeclient "sigs.k8s.io/controller-runtime/pkg/client"
@@ -114,6 +115,7 @@ func (s *ResourceSyncer) processRelatedResource(ctx context.Context, log *zap.Su
 	primary := remote.object
 	destLabels := relatedCopyLabels(primary, remote.clusterName, s.pubRes.Name, relRes.Identifier, s.agentName)
 	destAnnotations := relatedCopyAnnotations(primary)
+	ownerKey := relatedOwnerKey(remote.clusterName, s.pubRes.Name, primary.GetNamespace(), primary.GetName(), relRes.Identifier)
 
 	// remember which destination copies we (re)synced this pass, so a MatchOrigin prune can delete
 	// the copies that no longer have a matching origin object.
@@ -195,6 +197,7 @@ func (s *ResourceSyncer) processRelatedResource(ctx context.Context, log *zap.Su
 			// stamp owning-primary provenance so that the copies can be enumerated for pruning.
 			destLabels:      destLabels,
 			destAnnotations: destAnnotations,
+			relatedOwnerKey: ownerKey,
 			// events are always created on the kcp side
 			eventObjSide: eventObjSide,
 			// force deletion of related resources when the primary object is being deleted
@@ -246,7 +249,7 @@ func (s *ResourceSyncer) processRelatedResource(ctx context.Context, log *zap.Su
 		// had already disappeared mid-life (which the loop can no longer resolve).
 		selector := relatedCopySelector(primary, remote.clusterName, s.pubRes.Name, relRes.Identifier, s.agentName)
 
-		pruneRequeue, err := s.pruneRelatedCopies(ctx, log, dest, primary, projectedGVK, selector, nil, deletionPolicies, true)
+		pruneRequeue, err := s.pruneRelatedCopies(ctx, log, dest, primary, projectedGVK, selector, ownerKey, nil, deletionPolicies, true)
 		if err != nil {
 			return false, fmt.Errorf("failed to tear down related copies: %w", err)
 		}
@@ -292,7 +295,7 @@ func (s *ResourceSyncer) processRelatedResource(ctx context.Context, log *zap.Su
 			}
 		}
 
-		pruneRequeue, err := s.pruneRelatedCopies(ctx, log, dest, primary, projectedGVK, selector, synced, deletionPolicies, false)
+		pruneRequeue, err := s.pruneRelatedCopies(ctx, log, dest, primary, projectedGVK, selector, ownerKey, synced, deletionPolicies, false)
 		if err != nil {
 			return false, fmt.Errorf("failed to prune related copies: %w", err)
 		}
@@ -396,28 +399,34 @@ func (s *ResourceSyncer) rememberRelatedObjects(ctx context.Context, log *zap.Su
 // (mid-life prune). It only ever operates on the destination client, so origin objects are never
 // touched, and it only ever sees objects that carry our provenance labels, so hand-created objects
 // are never in scope.
-func (s *ResourceSyncer) pruneRelatedCopies(ctx context.Context, log *zap.SugaredLogger, dest syncSide, primary *unstructured.Unstructured, projectedGVK schema.GroupVersionKind, selector labels.Selector, keep sets.Set[string], deletionPolicies map[string]metav1.DeletionPropagation, deleteAll bool) (requeue bool, err error) {
-	list := &unstructured.UnstructuredList{}
-	list.SetAPIVersion(projectedGVK.GroupVersion().String())
-	list.SetKind(projectedGVK.Kind + "List")
-
-	// List cluster-wide (across all namespaces). A related resource can map its copies into a
-	// namespace other than the primary's (via spec.object.namespace rewrites), so scoping the List
-	// to a single namespace would miss — and therefore never prune — copies that landed elsewhere.
-	// The label selector already scopes the result to this primary + identifier + agent, so only
-	// copies this agent created for this primary can match.
-	listOpts := []ctrlruntimeclient.ListOption{
-		ctrlruntimeclient.MatchingLabelsSelector{Selector: selector},
+func (s *ResourceSyncer) pruneRelatedCopies(ctx context.Context, log *zap.SugaredLogger, dest syncSide, primary *unstructured.Unstructured, projectedGVK schema.GroupVersionKind, selector labels.Selector, ownerKey string, keep sets.Set[string], deletionPolicies map[string]metav1.DeletionPropagation, deleteAll bool) (requeue bool, err error) {
+	ownerRequirement, err := labels.NewRequirement(ownerKey, selection.Exists, nil)
+	if err != nil {
+		return false, fmt.Errorf("failed to build related owner selector: %w", err)
 	}
 
-	if err := dest.client.List(ctx, list, listOpts...); err != nil {
-		return false, fmt.Errorf("failed to list related copies: %w", err)
+	items := []unstructured.Unstructured{}
+	seen := sets.New[string]()
+
+	for _, sel := range []labels.Selector{selector, labels.NewSelector().Add(*ownerRequirement)} {
+		list, err := s.listRelatedCopies(ctx, dest, projectedGVK, sel)
+		if err != nil {
+			return false, err
+		}
+
+		for _, item := range list {
+			key := relatedCopyKey(item.GetNamespace(), item.GetName())
+			if !seen.Has(key) {
+				seen.Insert(key)
+				items = append(items, item)
+			}
+		}
 	}
 
 	recorder := recorderFromContext(ctx)
 
-	for i := range list.Items {
-		item := &list.Items[i]
+	for i := range items {
+		item := &items[i]
 
 		if !deleteAll && keep.Has(relatedCopyKey(item.GetNamespace(), item.GetName())) {
 			continue
@@ -426,6 +435,17 @@ func (s *ResourceSyncer) pruneRelatedCopies(ctx context.Context, log *zap.Sugare
 		// already being deleted; come back once it is gone.
 		if item.GetDeletionTimestamp() != nil {
 			requeue = true
+			continue
+		}
+
+		if hasOtherRelatedOwners(item, ownerKey) {
+			if _, ok := item.GetLabels()[ownerKey]; ok {
+				log.Debugw("Related object copy is still used by other primary objects, removing related owner label…", "namespace", item.GetNamespace(), "name", item.GetName())
+				if err := patchLabel(ctx, dest.client, item, ownerKey, nil); ctrlruntimeclient.IgnoreNotFound(err) != nil {
+					return false, fmt.Errorf("failed to remove related owner label: %w", err)
+				}
+			}
+
 			continue
 		}
 
@@ -448,6 +468,23 @@ func (s *ResourceSyncer) pruneRelatedCopies(ctx context.Context, log *zap.Sugare
 	}
 
 	return requeue, nil
+}
+
+func (s *ResourceSyncer) listRelatedCopies(ctx context.Context, dest syncSide, projectedGVK schema.GroupVersionKind, selector labels.Selector) ([]unstructured.Unstructured, error) {
+	list := &unstructured.UnstructuredList{}
+	list.SetAPIVersion(projectedGVK.GroupVersion().String())
+	list.SetKind(projectedGVK.Kind + "List")
+
+	// List cluster-wide (across all namespaces). A related resource can map its copies into a
+	// namespace other than the primary's (via spec.object.namespace rewrites), so scoping the List
+	// to a single namespace would miss — and therefore never prune — copies that landed elsewhere.
+	// The label selector already scopes the result to this primary + identifier + agent, so only
+	// copies this agent created for this primary can match.
+	if err := dest.client.List(ctx, list, ctrlruntimeclient.MatchingLabelsSelector{Selector: selector}); err != nil {
+		return nil, fmt.Errorf("failed to list related copies: %w", err)
+	}
+
+	return list.Items, nil
 }
 
 // liveReadClient serves reads from an uncached reader (hitting the API server directly) while

@@ -21,6 +21,7 @@ package sync
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -33,6 +34,7 @@ import (
 	"github.com/kcp-dev/logicalcluster/v3"
 	kcpapisv1alpha1 "github.com/kcp-dev/sdk/apis/apis/v1alpha1"
 
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -291,5 +293,180 @@ func waitForLocalBackup(t *testing.T, ctx context.Context, client ctrlruntimecli
 	})
 	if err != nil {
 		t.Fatalf("Local Backup %v did not reach exists=%v: %v", key, exists, err)
+	}
+}
+
+func TestDeletePrimaryWithSharedRelatedKcpResource(t *testing.T) {
+	const apiExportName = "kcp.example.com"
+
+	ctrlruntime.SetLogger(logr.Discard())
+
+	ctx := t.Context()
+
+	orgKubconfig := utils.CreateOrganization(t, ctx, "delete-primary-shared-related-kcp", apiExportName)
+
+	envtestKubeconfig, envtestClient, _ := utils.RunEnvtest(t, []string{
+		"test/crds/crontab.yaml",
+	})
+
+	t.Log("Publishing CRDs…")
+	prCrontabs := &syncagentv1alpha1.PublishedResource{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "publish-crontabs",
+		},
+		Spec: syncagentv1alpha1.PublishedResourceSpec{
+			Resource: syncagentv1alpha1.SourceResourceDescriptor{
+				APIGroup: "example.com",
+				Version:  "v1",
+				Kind:     "CronTab",
+			},
+			Naming: &syncagentv1alpha1.ResourceNaming{
+				Name:      "{{ .Object.metadata.name }}",
+				Namespace: "synced-{{ .Object.metadata.namespace }}",
+			},
+			Projection: &syncagentv1alpha1.ResourceProjection{
+				Group: apiExportName,
+			},
+			Related: []syncagentv1alpha1.RelatedResourceSpec{{
+				Identifier: "credentials",
+				Origin:     syncagentv1alpha1.RelatedResourceOriginKcp,
+				Kind:       "Secret",
+				Object: syncagentv1alpha1.RelatedResourceObject{
+					RelatedResourceObjectSpec: syncagentv1alpha1.RelatedResourceObjectSpec{
+						Template: &syncagentv1alpha1.TemplateExpression{
+							Template: "my-credentials",
+						},
+					},
+				},
+			}},
+		},
+	}
+
+	if err := envtestClient.Create(ctx, prCrontabs); err != nil {
+		t.Fatalf("Failed to create PublishedResource: %v", err)
+	}
+
+	utils.RunAgent(ctx, t, "bob", orgKubconfig, envtestKubeconfig, apiExportName, "")
+
+	kcpClusterClient := utils.GetKcpAdminClusterClient(t)
+	teamClient := kcpClusterClient.Cluster(logicalcluster.NewPath("root").Join("delete-primary-shared-related-kcp").Join("team-1"))
+
+	utils.WaitForBoundAPI(t, ctx, teamClient, schema.GroupVersionKind{
+		Group:   apiExportName,
+		Version: "v1",
+		Kind:    "CronTab",
+	})
+
+	t.Log("Creating Secret and two CronTabs in kcp…")
+
+	kcpSecret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "my-credentials",
+			Namespace: "default",
+		},
+		Data: map[string][]byte{
+			"password": []byte("hunter2"),
+		},
+	}
+
+	if err := teamClient.Create(ctx, kcpSecret); err != nil {
+		t.Fatalf("Failed to create Secret in kcp: %v", err)
+	}
+
+	crontabs := []*unstructured.Unstructured{}
+	for _, name := range []string{"crontab-a", "crontab-b"} {
+		crontab := &unstructured.Unstructured{}
+		crontab.SetAPIVersion(apiExportName + "/v1")
+		crontab.SetKind("CronTab")
+		crontab.SetName(name)
+		crontab.SetNamespace("default")
+		if err := unstructured.SetNestedField(crontab.Object, "* * *", "spec", "cronSpec"); err != nil {
+			t.Fatalf("Failed to set cronSpec: %v", err)
+		}
+
+		if err := teamClient.Create(ctx, crontab); err != nil {
+			t.Fatalf("Failed to create CronTab in kcp: %v", err)
+		}
+
+		crontabs = append(crontabs, crontab)
+	}
+
+	secretKey := ctrlruntimeclient.ObjectKeyFromObject(kcpSecret)
+	localSecretKey := types.NamespacedName{Namespace: "synced-default", Name: "my-credentials"}
+
+	t.Log("Waiting for the shared Secret copy to be owned by both CronTabs…")
+	waitForRelatedOwners(t, ctx, envtestClient, localSecretKey, 2)
+	waitForSecretFinalizer(t, ctx, teamClient, secretKey, true)
+
+	t.Log("Deleting the first CronTab…")
+	deleteAndWait(t, ctx, teamClient, crontabs[0])
+
+	waitForRelatedOwners(t, ctx, envtestClient, localSecretKey, 1)
+	waitForSecretFinalizer(t, ctx, teamClient, secretKey, true)
+
+	t.Log("Deleting the second CronTab…")
+	deleteAndWait(t, ctx, teamClient, crontabs[1])
+
+	err := wait.PollUntilContextTimeout(ctx, 500*time.Millisecond, 60*time.Second, false, func(ctx context.Context) (done bool, err error) {
+		return apierrors.IsNotFound(envtestClient.Get(ctx, localSecretKey, &corev1.Secret{})), nil
+	})
+	if err != nil {
+		t.Fatalf("Local Secret copy was not deleted after the last CronTab was deleted: %v", err)
+	}
+
+	waitForSecretFinalizer(t, ctx, teamClient, secretKey, false)
+}
+
+func waitForRelatedOwners(t *testing.T, ctx context.Context, client ctrlruntimeclient.Client, key types.NamespacedName, expected int) {
+	t.Helper()
+
+	err := wait.PollUntilContextTimeout(ctx, 500*time.Millisecond, 60*time.Second, false, func(ctx context.Context) (done bool, err error) {
+		secret := &corev1.Secret{}
+		if err := client.Get(ctx, key, secret); err != nil {
+			return false, nil
+		}
+
+		owners := 0
+		for label := range secret.Labels {
+			if strings.HasPrefix(label, "syncagent.kcp.io/related-owner-") {
+				owners++
+			}
+		}
+
+		return owners == expected, nil
+	})
+	if err != nil {
+		t.Fatalf("Local Secret %v never had %d related owners: %v", key, expected, err)
+	}
+}
+
+func waitForSecretFinalizer(t *testing.T, ctx context.Context, client ctrlruntimeclient.Client, key types.NamespacedName, expected bool) {
+	t.Helper()
+
+	err := wait.PollUntilContextTimeout(ctx, 500*time.Millisecond, 60*time.Second, false, func(ctx context.Context) (done bool, err error) {
+		secret := &corev1.Secret{}
+		if err := client.Get(ctx, key, secret); err != nil {
+			return apierrors.IsNotFound(err) && !expected, nil
+		}
+
+		return slices.Contains(secret.Finalizers, agentFinalizer("bob")) == expected, nil
+	})
+	if err != nil {
+		t.Fatalf("Secret %v in kcp never reached finalizer present=%v: %v", key, expected, err)
+	}
+}
+
+func deleteAndWait(t *testing.T, ctx context.Context, client ctrlruntimeclient.Client, obj *unstructured.Unstructured) {
+	t.Helper()
+
+	if err := client.Delete(ctx, obj); err != nil {
+		t.Fatalf("Failed to delete %s: %v", obj.GetName(), err)
+	}
+
+	err := wait.PollUntilContextTimeout(ctx, 500*time.Millisecond, 60*time.Second, false, func(ctx context.Context) (done bool, err error) {
+		return apierrors.IsNotFound(client.Get(ctx, ctrlruntimeclient.ObjectKeyFromObject(obj), obj.DeepCopy())), nil
+	})
+	if err != nil {
+		t.Fatalf("%s was not deleted: %v", obj.GetName(), err)
 	}
 }

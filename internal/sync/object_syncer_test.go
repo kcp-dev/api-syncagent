@@ -19,6 +19,7 @@ package sync
 import (
 	"context"
 	"errors"
+	"maps"
 	"strings"
 	"testing"
 
@@ -639,5 +640,98 @@ func assertFinalizers(t *testing.T, client ctrlruntimeclient.Client, obj *unstru
 
 	if !sets.New(current.GetFinalizers()...).Equal(sets.New(expected...)) {
 		t.Fatalf("expected finalizers %v, got %v", expected, current.GetFinalizers())
+	}
+}
+
+func TestHandleDeletionSharedRelatedObject(t *testing.T) {
+	const (
+		ownerKey      = relatedOwnerKeyPrefix + "own"
+		otherOwnerKey = relatedOwnerKeyPrefix + "other"
+	)
+
+	testcases := []struct {
+		name              string
+		destLabels        map[string]string
+		sourceDeleting    bool
+		expectDestDeleted bool
+		expectLabels      map[string]string
+	}{
+		{
+			name:              "releases a copy still used by other primaries",
+			destLabels:        map[string]string{ownerKey: "true", otherOwnerKey: "true"},
+			expectDestDeleted: false,
+			expectLabels:      map[string]string{otherOwnerKey: "true"},
+		},
+		{
+			name:              "deletes a copy without other owners",
+			destLabels:        map[string]string{ownerKey: "true"},
+			expectDestDeleted: true,
+		},
+		{
+			name:              "deletes a copy without any owner labels",
+			expectDestDeleted: true,
+		},
+		{
+			name:              "deletes a shared copy when the source itself is deleted",
+			destLabels:        map[string]string{ownerKey: "true", otherOwnerKey: "true"},
+			sourceDeleting:    true,
+			expectDestDeleted: true,
+		},
+	}
+
+	for _, testcase := range testcases {
+		t.Run(testcase.name, func(t *testing.T) {
+			source := makeUnstructuredWithStatus("source", "default", nil)
+			source.SetFinalizers([]string{testFinalizer})
+			if testcase.sourceDeleting {
+				now := metav1.Now()
+				source.SetDeletionTimestamp(&now)
+			}
+
+			dest := makeUnstructuredWithStatus("dest", "default", nil)
+			dest.SetLabels(testcase.destLabels)
+
+			sourceClient := newFakeClientBuilder().WithObjects(source).Build()
+			destClient := newFakeClientBuilder().WithObjects(dest).Build()
+
+			syncer := objectSyncer{
+				blockSourceDeletion: true,
+				finalizer:           testFinalizer,
+				forceDelete:         !testcase.sourceDeleting,
+				relatedOwnerKey:     ownerKey,
+				eventObjSide:        syncSideSource,
+			}
+			ctx := WithEventRecorder(t.Context(), record.NewFakeRecorder(10))
+
+			requeue, err := syncer.handleDeletion(ctx, zap.NewNop().Sugar(), syncSide{client: sourceClient, object: source}, syncSide{client: destClient, object: dest})
+			if err != nil {
+				t.Fatalf("handleDeletion returned an error: %v", err)
+			}
+
+			if requeue != testcase.expectDestDeleted {
+				t.Fatalf("expected requeue=%v, got %v", testcase.expectDestDeleted, requeue)
+			}
+
+			current := &unstructured.Unstructured{}
+			current.SetGroupVersionKind(dest.GroupVersionKind())
+			err = destClient.Get(t.Context(), ctrlruntimeclient.ObjectKeyFromObject(dest), current)
+
+			if testcase.expectDestDeleted {
+				if !apierrors.IsNotFound(err) {
+					t.Fatalf("expected destination object to be deleted, got %v", err)
+				}
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("failed to get destination object: %v", err)
+			}
+
+			if !maps.Equal(current.GetLabels(), testcase.expectLabels) {
+				t.Fatalf("expected labels %v, got %v", testcase.expectLabels, current.GetLabels())
+			}
+
+			assertFinalizers(t, sourceClient, source, []string{testFinalizer})
+		})
 	}
 }
