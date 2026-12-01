@@ -202,8 +202,12 @@ resource or as related resources) live in known namespaces, start the Agent with
 its own namespace (`--namespace`), so a `Role` and `RoleBinding` per namespace are enough to grant
 `get`, `list` and `watch` on Secrets. The Agent also limits its uncached Secret reads to these
 namespaces. Reading a Secret in any other namespace fails with an error, also when a related
-resource points to it. Without the flag, Secrets are cached cluster-wide. The flag must not be
-empty.
+resource points to it. The Agent also refuses to create, update or delete a Secret outside these
+namespaces, because it could not read such a Secret back. Without the flag, Secrets are cached
+cluster-wide. The flag must not be empty.
+
+Before you narrow `--secret-namespaces`, move or delete the Secret copies that the Agent created in
+namespaces you remove. The Agent cannot see or clean up copies outside the configured namespaces.
 
 ### kcp RBAC
 

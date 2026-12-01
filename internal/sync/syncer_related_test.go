@@ -18,6 +18,8 @@ package sync
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"testing"
 
 	"go.uber.org/zap"
@@ -28,6 +30,7 @@ import (
 	"github.com/kcp-dev/logicalcluster/v3"
 
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"
@@ -775,5 +778,79 @@ func TestPruneRelatedCopiesSharedWithOtherPrimaries(t *testing.T) {
 
 	if _, ok := sharedLabels[otherOwnerKey]; !ok {
 		t.Error("owner label of the other primary must be kept")
+	}
+}
+
+// TestProcessRelatedResourceStopsOnDestinationReadError covers a related object on the destination
+// side that cannot be read (for example a Secret outside --secret-namespaces). The Agent must not
+// treat it as absent: it must neither write it again nor skip its cleanup.
+func TestProcessRelatedResourceStopsOnDestinationReadError(t *testing.T) {
+	log := zap.NewNop().Sugar()
+
+	// in kcp: the primary references a Secret by name, and the Secret exists there
+	primary := newUnstructured(&dummyv1alpha1.Thing{
+		ObjectMeta: metav1.ObjectMeta{Name: "my-test-thing"},
+		Spec:       dummyv1alpha1.ThingSpec{Username: "credentials"},
+	}, withKind("RemoteThing"))
+	kcpSecret := newUnstructured(&corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "other-space", Name: "credentials"},
+	})
+
+	relRes := syncagentv1alpha1.RelatedResourceSpec{
+		Identifier: "credentials",
+		Origin:     syncagentv1alpha1.RelatedResourceOriginKcp,
+		Kind:       "Secret",
+		Object: syncagentv1alpha1.RelatedResourceObject{
+			RelatedResourceObjectSpec: syncagentv1alpha1.RelatedResourceObjectSpec{
+				Reference: &syncagentv1alpha1.RelatedResourceObjectReference{Path: "spec.username"},
+			},
+			Namespace: &syncagentv1alpha1.RelatedResourceObjectSpec{
+				Template: &syncagentv1alpha1.TemplateExpression{Template: "other-space"},
+			},
+		},
+	}
+
+	for _, primaryDeleting := range []bool{false, true} {
+		t.Run(fmt.Sprintf("primary deleting=%v", primaryDeleting), func(t *testing.T) {
+			writes := 0
+			countWrite := func() error { writes++; return nil }
+			readErr := apierrors.NewForbidden(schema.GroupResource{Resource: "secrets"}, "credentials", errors.New("out of scope"))
+
+			serviceClient := newFakeClientBuilder().
+				WithInterceptorFuncs(interceptor.Funcs{
+					Get: func(ctx context.Context, client ctrlruntimeclient.WithWatch, key ctrlruntimeclient.ObjectKey, obj ctrlruntimeclient.Object, opts ...ctrlruntimeclient.GetOption) error {
+						if obj.GetObjectKind().GroupVersionKind().Kind == "Secret" {
+							return readErr
+						}
+						return client.Get(ctx, key, obj, opts...)
+					},
+					Create: func(context.Context, ctrlruntimeclient.WithWatch, ctrlruntimeclient.Object, ...ctrlruntimeclient.CreateOption) error {
+						return countWrite()
+					},
+					Update: func(context.Context, ctrlruntimeclient.WithWatch, ctrlruntimeclient.Object, ...ctrlruntimeclient.UpdateOption) error {
+						return countWrite()
+					},
+					Patch: func(context.Context, ctrlruntimeclient.WithWatch, ctrlruntimeclient.Object, ctrlruntimeclient.Patch, ...ctrlruntimeclient.PatchOption) error {
+						return countWrite()
+					},
+					Delete: func(context.Context, ctrlruntimeclient.WithWatch, ctrlruntimeclient.Object, ...ctrlruntimeclient.DeleteOption) error {
+						return countWrite()
+					},
+				}).
+				Build()
+
+			s := &ResourceSyncer{pubRes: &syncagentv1alpha1.PublishedResource{ObjectMeta: metav1.ObjectMeta{Name: "things"}}}
+			remote := syncSide{client: buildFakeClient(primary, kcpSecret), object: primary}
+			local := syncSide{client: serviceClient, object: primary.DeepCopy()}
+
+			_, err := s.processRelatedResource(t.Context(), log, nil, remote, local, relRes, primaryDeleting)
+			if !errors.Is(err, readErr) {
+				t.Fatalf("Expected the read error, but got %v.", err)
+			}
+
+			if writes != 0 {
+				t.Fatalf("Expected no writes to the service cluster, but got %d.", writes)
+			}
+		})
 	}
 }

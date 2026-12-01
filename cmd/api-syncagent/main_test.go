@@ -71,15 +71,16 @@ func TestLocalCacheSecretRequestScope(t *testing.T) {
 		for informerName, newObject := range informers {
 			t.Run(tc.name+"/"+informerName, func(t *testing.T) {
 				lists := sets.New[string]()
-				paths := sets.New[string]()
+				watches := sets.New[string]()
 				lock := gosync.Mutex{}
 
 				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					w.Header().Set("Content-Type", "application/json")
 
 					lock.Lock()
-					paths.Insert(r.URL.Path)
-					if !isWatch(r) {
+					if isWatch(r) {
+						watches.Insert(r.URL.Path)
+					} else {
 						lists.Insert(r.URL.Path)
 					}
 					lock.Unlock()
@@ -130,6 +131,20 @@ func TestLocalCacheSecretRequestScope(t *testing.T) {
 					t.Fatal("Cache did not sync.")
 				}
 
+				// The reflector starts its watches after the initial list, so wait for all of them.
+				deadline := time.Now().Add(10 * time.Second)
+				for {
+					lock.Lock()
+					done := watches.IsSuperset(tc.expected)
+					lock.Unlock()
+
+					if done || time.Now().After(deadline) {
+						break
+					}
+
+					time.Sleep(10 * time.Millisecond)
+				}
+
 				lock.Lock()
 				defer lock.Unlock()
 
@@ -137,8 +152,8 @@ func TestLocalCacheSecretRequestScope(t *testing.T) {
 					t.Fatalf("Expected list requests to %v, but got %v.", sets.List(tc.expected), sets.List(lists))
 				}
 
-				if extra := paths.Difference(tc.expected); extra.Len() > 0 {
-					t.Fatalf("Expected no requests outside %v, but got %v.", sets.List(tc.expected), sets.List(extra))
+				if !watches.Equal(tc.expected) {
+					t.Fatalf("Expected watch requests to %v, but got %v.", sets.List(tc.expected), sets.List(watches))
 				}
 			})
 		}

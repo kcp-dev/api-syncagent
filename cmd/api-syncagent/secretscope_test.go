@@ -28,6 +28,7 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/sets"
@@ -250,6 +251,18 @@ func TestSecretScopedClientRejectsOtherNamespaces(t *testing.T) {
 		"reader list": func() error {
 			return reader.List(ctx, unstructuredSecretList(), ctrlruntimeclient.InNamespace("other-space"))
 		},
+		"client create": func() error {
+			secret := unstructuredSecret()
+			secret.SetNamespace("other-space")
+			secret.SetName("credentials")
+			return client.Create(ctx, secret)
+		},
+		"client delete": func() error {
+			return client.Delete(ctx, &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Namespace: "other-space", Name: "credentials"}})
+		},
+		"client delete all": func() error {
+			return client.DeleteAllOf(ctx, &corev1.Secret{}, ctrlruntimeclient.InNamespace("other-space"))
+		},
 	} {
 		if err := read(); !errors.Is(err, errSecretNamespace) {
 			t.Errorf("%s: expected errSecretNamespace, but got %v.", name, err)
@@ -303,5 +316,26 @@ func TestSecretScopedReaderStaysLiveAndNamespaced(t *testing.T) {
 
 	if got := sets.New(server.recorded()...); !got.Equal(expected) {
 		t.Fatalf("Expected live requests %v, but got %v.", sets.List(expected), sets.List(got))
+	}
+}
+
+func TestSecretScopedReaderRejectsPagedListWithoutNamespace(t *testing.T) {
+	server := newNamespacedSecretServer(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+
+	_, reader := newScopedClients(ctx, t, server)
+	server.reset()
+
+	if err := reader.List(ctx, unstructuredSecretList(), ctrlruntimeclient.Limit(1)); err == nil {
+		t.Fatal("Expected an error for a paginated List of Secrets without a namespace.")
+	}
+
+	if err := reader.List(ctx, unstructuredSecretList(), ctrlruntimeclient.InNamespace("sample-space"), ctrlruntimeclient.Limit(1)); err != nil {
+		t.Fatalf("Expected a paginated List in one namespace to work, but got %v.", err)
+	}
+
+	if got := sets.New(server.recorded()...); !got.Equal(sets.New("list /api/v1/namespaces/sample-space/secrets")) {
+		t.Fatalf("Expected one namespaced list request, but got %v.", sets.List(got))
 	}
 }

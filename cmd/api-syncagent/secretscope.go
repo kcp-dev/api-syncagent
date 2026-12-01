@@ -58,16 +58,21 @@ func (s *secretScope) check(namespace string) error {
 	return nil
 }
 
-func listNamespace(opts []ctrlruntimeclient.ListOption) string {
+func listOptions(opts []ctrlruntimeclient.ListOption) *ctrlruntimeclient.ListOptions {
 	listOpts := &ctrlruntimeclient.ListOptions{}
 	listOpts.ApplyOptions(opts)
 
-	return listOpts.Namespace
+	return listOpts
+}
+
+func listNamespace(opts []ctrlruntimeclient.ListOption) string {
+	return listOptions(opts).Namespace
 }
 
 // secretScopedClient serves Secret reads from the namespace-scoped cache, also for unstructured
-// objects, which the default client would read live and cluster-wide. Other objects and all
-// writes use the wrapped client unchanged.
+// objects, which the default client would read live and cluster-wide. It also refuses Secret
+// writes outside of --secret-namespaces: the Agent could not read such a Secret back, so it could
+// neither adopt nor clean it up. Other objects use the wrapped client unchanged.
 type secretScopedClient struct {
 	ctrlruntimeclient.Client
 	cache ctrlruntimeclient.Reader
@@ -102,6 +107,59 @@ func (c *secretScopedClient) List(ctx context.Context, list ctrlruntimeclient.Ob
 	return c.cache.List(ctx, list, opts...)
 }
 
+func (c *secretScopedClient) checkWrite(obj ctrlruntimeclient.Object) error {
+	if c.scope.isSecret(obj) {
+		return c.scope.check(obj.GetNamespace())
+	}
+
+	return nil
+}
+
+func (c *secretScopedClient) Create(ctx context.Context, obj ctrlruntimeclient.Object, opts ...ctrlruntimeclient.CreateOption) error {
+	if err := c.checkWrite(obj); err != nil {
+		return err
+	}
+
+	return c.Client.Create(ctx, obj, opts...)
+}
+
+func (c *secretScopedClient) Update(ctx context.Context, obj ctrlruntimeclient.Object, opts ...ctrlruntimeclient.UpdateOption) error {
+	if err := c.checkWrite(obj); err != nil {
+		return err
+	}
+
+	return c.Client.Update(ctx, obj, opts...)
+}
+
+func (c *secretScopedClient) Patch(ctx context.Context, obj ctrlruntimeclient.Object, patch ctrlruntimeclient.Patch, opts ...ctrlruntimeclient.PatchOption) error {
+	if err := c.checkWrite(obj); err != nil {
+		return err
+	}
+
+	return c.Client.Patch(ctx, obj, patch, opts...)
+}
+
+func (c *secretScopedClient) Delete(ctx context.Context, obj ctrlruntimeclient.Object, opts ...ctrlruntimeclient.DeleteOption) error {
+	if err := c.checkWrite(obj); err != nil {
+		return err
+	}
+
+	return c.Client.Delete(ctx, obj, opts...)
+}
+
+func (c *secretScopedClient) DeleteAllOf(ctx context.Context, obj ctrlruntimeclient.Object, opts ...ctrlruntimeclient.DeleteAllOfOption) error {
+	if c.scope.isSecret(obj) {
+		deleteOpts := &ctrlruntimeclient.DeleteAllOfOptions{}
+		deleteOpts.ApplyOptions(opts)
+
+		if err := c.scope.check(deleteOpts.Namespace); err != nil {
+			return err
+		}
+	}
+
+	return c.Client.DeleteAllOf(ctx, obj, opts...)
+}
+
 // secretScopedReader keeps reads live (uncached) and limits Secret reads to --secret-namespaces.
 // A List of Secrets without a namespace is sent as one request per namespace.
 type secretScopedReader struct {
@@ -130,6 +188,11 @@ func (r *secretScopedReader) List(ctx context.Context, list ctrlruntimeclient.Ob
 		}
 
 		return r.Reader.List(ctx, list, opts...)
+	}
+
+	// Each namespace is a separate request, so a page of one request is not a page of the result.
+	if listOpts := listOptions(opts); listOpts.Limit > 0 || listOpts.Continue != "" {
+		return errors.New("a paginated List of Secrets needs a namespace when --secret-namespaces is set")
 	}
 
 	var items []runtime.Object
