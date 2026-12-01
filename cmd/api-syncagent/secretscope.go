@@ -209,18 +209,27 @@ func secretApplyTarget(obj runtime.ApplyConfiguration) (isSecret bool, namespace
 // Status and SubResource return clients that apply the same namespace check to the parent
 // object. Secrets have no subresources today, so this only keeps the guarantee complete.
 func (c *secretScopedClient) Status() ctrlruntimeclient.SubResourceWriter {
-	return &secretScopedSubResource{reader: nil, writer: c.Client.Status(), client: c}
+	return &secretScopedSubResourceWriter{writer: c.Client.Status(), client: c}
 }
 
 func (c *secretScopedClient) SubResource(subResource string) ctrlruntimeclient.SubResourceClient {
 	inner := c.Client.SubResource(subResource)
-	return &secretScopedSubResource{reader: inner, writer: inner, client: c}
+	return &secretScopedSubResource{
+		secretScopedSubResourceWriter: secretScopedSubResourceWriter{writer: inner, client: c},
+		reader:                        inner,
+	}
 }
 
-type secretScopedSubResource struct {
-	reader ctrlruntimeclient.SubResourceReader
+// secretScopedSubResourceWriter checks the parent object of subresource writes.
+type secretScopedSubResourceWriter struct {
 	writer ctrlruntimeclient.SubResourceWriter
 	client *secretScopedClient
+}
+
+// secretScopedSubResource adds the checked subresource read.
+type secretScopedSubResource struct {
+	secretScopedSubResourceWriter
+	reader ctrlruntimeclient.SubResourceReader
 }
 
 func (s *secretScopedSubResource) Get(ctx context.Context, obj ctrlruntimeclient.Object, subResource ctrlruntimeclient.Object, opts ...ctrlruntimeclient.SubResourceGetOption) error {
@@ -231,7 +240,7 @@ func (s *secretScopedSubResource) Get(ctx context.Context, obj ctrlruntimeclient
 	return s.reader.Get(ctx, obj, subResource, opts...)
 }
 
-func (s *secretScopedSubResource) Create(ctx context.Context, obj ctrlruntimeclient.Object, subResource ctrlruntimeclient.Object, opts ...ctrlruntimeclient.SubResourceCreateOption) error {
+func (s *secretScopedSubResourceWriter) Create(ctx context.Context, obj ctrlruntimeclient.Object, subResource ctrlruntimeclient.Object, opts ...ctrlruntimeclient.SubResourceCreateOption) error {
 	if err := s.client.checkWrite(obj); err != nil {
 		return err
 	}
@@ -239,7 +248,7 @@ func (s *secretScopedSubResource) Create(ctx context.Context, obj ctrlruntimecli
 	return s.writer.Create(ctx, obj, subResource, opts...)
 }
 
-func (s *secretScopedSubResource) Update(ctx context.Context, obj ctrlruntimeclient.Object, opts ...ctrlruntimeclient.SubResourceUpdateOption) error {
+func (s *secretScopedSubResourceWriter) Update(ctx context.Context, obj ctrlruntimeclient.Object, opts ...ctrlruntimeclient.SubResourceUpdateOption) error {
 	if err := s.client.checkWrite(obj); err != nil {
 		return err
 	}
@@ -247,7 +256,7 @@ func (s *secretScopedSubResource) Update(ctx context.Context, obj ctrlruntimecli
 	return s.writer.Update(ctx, obj, opts...)
 }
 
-func (s *secretScopedSubResource) Patch(ctx context.Context, obj ctrlruntimeclient.Object, patch ctrlruntimeclient.Patch, opts ...ctrlruntimeclient.SubResourcePatchOption) error {
+func (s *secretScopedSubResourceWriter) Patch(ctx context.Context, obj ctrlruntimeclient.Object, patch ctrlruntimeclient.Patch, opts ...ctrlruntimeclient.SubResourcePatchOption) error {
 	if err := s.client.checkWrite(obj); err != nil {
 		return err
 	}
@@ -255,7 +264,7 @@ func (s *secretScopedSubResource) Patch(ctx context.Context, obj ctrlruntimeclie
 	return s.writer.Patch(ctx, obj, patch, opts...)
 }
 
-func (s *secretScopedSubResource) Apply(ctx context.Context, obj runtime.ApplyConfiguration, opts ...ctrlruntimeclient.SubResourceApplyOption) error {
+func (s *secretScopedSubResourceWriter) Apply(ctx context.Context, obj runtime.ApplyConfiguration, opts ...ctrlruntimeclient.SubResourceApplyOption) error {
 	if isSecret, namespace := secretApplyTarget(obj); isSecret {
 		if err := s.client.scope.check(namespace); err != nil {
 			return err

@@ -28,6 +28,7 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/types"
@@ -383,4 +384,28 @@ func TestSecretScopedClientAppliesInAllowedNamespaces(t *testing.T) {
 	if got := sets.New(server.recorded()...); !got.Equal(sets.New("get /api/v1/namespaces/sample-space/secrets/credentials")) {
 		t.Fatalf("Expected one apply request in sample-space, but got %v.", sets.List(got))
 	}
+}
+
+func TestSecretScopedClientStatusIsWriterOnly(t *testing.T) {
+	client := &secretScopedClient{Client: buildStatusTestClient(t), scope: &secretScope{namespaces: sets.New(testAgentNamespace)}}
+
+	if _, ok := client.Status().(ctrlruntimeclient.SubResourceReader); ok {
+		t.Fatal("Status() must return a writer without a Get method.")
+	}
+}
+
+func buildStatusTestClient(t *testing.T) ctrlruntimeclient.Client {
+	t.Helper()
+
+	scheme, err := newLocalScheme()
+	if err != nil {
+		t.Fatalf("Failed to create scheme: %v", err)
+	}
+
+	client, err := ctrlruntimeclient.New(&rest.Config{Host: "https://127.0.0.1:1"}, ctrlruntimeclient.Options{Scheme: scheme, Mapper: meta.NewDefaultRESTMapper(nil)})
+	if err != nil {
+		t.Fatalf("Failed to create client: %v", err)
+	}
+
+	return client
 }
