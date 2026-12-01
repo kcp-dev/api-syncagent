@@ -160,6 +160,49 @@ func (c *secretScopedClient) DeleteAllOf(ctx context.Context, obj ctrlruntimecli
 	return c.Client.DeleteAllOf(ctx, obj, opts...)
 }
 
+// Apply checks server-side apply configurations like the other writes. The Agent applies
+// unstructured objects; typed apply configurations are checked through their kind and namespace.
+func (c *secretScopedClient) Apply(ctx context.Context, obj runtime.ApplyConfiguration, opts ...ctrlruntimeclient.ApplyOption) error {
+	if isSecret, namespace := secretApplyTarget(obj); isSecret {
+		if err := c.scope.check(namespace); err != nil {
+			return err
+		}
+	}
+
+	return c.Client.Apply(ctx, obj, opts...)
+}
+
+func secretApplyTarget(obj runtime.ApplyConfiguration) (isSecret bool, namespace string) {
+	isCoreSecret := func(apiVersion, kind string) bool {
+		return apiVersion == "v1" && kind == "Secret"
+	}
+
+	switch ac := obj.(type) {
+	case interface {
+		GetAPIVersion() string
+		GetKind() string
+		GetNamespace() string
+	}:
+		// an unstructured object, as returned by client.ApplyConfigurationFromUnstructured
+		return isCoreSecret(ac.GetAPIVersion(), ac.GetKind()), ac.GetNamespace()
+	case interface {
+		GetAPIVersion() *string
+		GetKind() *string
+		GetNamespace() *string
+	}:
+		deref := func(s *string) string {
+			if s == nil {
+				return ""
+			}
+			return *s
+		}
+
+		return isCoreSecret(deref(ac.GetAPIVersion()), deref(ac.GetKind())), deref(ac.GetNamespace())
+	}
+
+	return false, ""
+}
+
 // secretScopedReader keeps reads live (uncached) and limits Secret reads to --secret-namespaces.
 // A List of Secrets without a namespace is sent as one request per namespace.
 type secretScopedReader struct {

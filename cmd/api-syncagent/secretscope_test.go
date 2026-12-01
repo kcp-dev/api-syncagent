@@ -32,6 +32,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/sets"
+	corev1ac "k8s.io/client-go/applyconfigurations/core/v1"
 	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
 	ctrlruntimeclient "sigs.k8s.io/controller-runtime/pkg/client"
@@ -260,6 +261,15 @@ func TestSecretScopedClientRejectsOtherNamespaces(t *testing.T) {
 		"client delete": func() error {
 			return client.Delete(ctx, &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Namespace: "other-space", Name: "credentials"}})
 		},
+		"client apply": func() error {
+			secret := unstructuredSecret()
+			secret.SetNamespace("other-space")
+			secret.SetName("credentials")
+			return client.Apply(ctx, ctrlruntimeclient.ApplyConfigurationFromUnstructured(secret), ctrlruntimeclient.FieldOwner("test"))
+		},
+		"typed apply": func() error {
+			return client.Apply(ctx, corev1ac.Secret("credentials", "other-space"), ctrlruntimeclient.FieldOwner("test"))
+		},
 		"client delete all": func() error {
 			return client.DeleteAllOf(ctx, &corev1.Secret{}, ctrlruntimeclient.InNamespace("other-space"))
 		},
@@ -337,5 +347,26 @@ func TestSecretScopedReaderRejectsPagedListWithoutNamespace(t *testing.T) {
 
 	if got := sets.New(server.recorded()...); !got.Equal(sets.New("list /api/v1/namespaces/sample-space/secrets")) {
 		t.Fatalf("Expected one namespaced list request, but got %v.", sets.List(got))
+	}
+}
+
+func TestSecretScopedClientAppliesInAllowedNamespaces(t *testing.T) {
+	server := newNamespacedSecretServer(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+
+	client, _ := newScopedClients(ctx, t, server)
+	server.reset()
+
+	secret := unstructuredSecret()
+	secret.SetNamespace("sample-space")
+	secret.SetName("credentials")
+
+	if err := client.Apply(ctx, ctrlruntimeclient.ApplyConfigurationFromUnstructured(secret), ctrlruntimeclient.FieldOwner("test")); err != nil {
+		t.Fatalf("Failed to apply Secret: %v", err)
+	}
+
+	if got := sets.New(server.recorded()...); !got.Equal(sets.New("get /api/v1/namespaces/sample-space/secrets/credentials")) {
+		t.Fatalf("Expected one apply request in sample-space, but got %v.", sets.List(got))
 	}
 }
