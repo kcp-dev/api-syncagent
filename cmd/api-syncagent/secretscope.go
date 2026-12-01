@@ -21,8 +21,10 @@ import (
 	"errors"
 	"fmt"
 
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/sets"
 	ctrlruntimeclient "sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
@@ -174,7 +176,8 @@ func (c *secretScopedClient) Apply(ctx context.Context, obj runtime.ApplyConfigu
 
 func secretApplyTarget(obj runtime.ApplyConfiguration) (isSecret bool, namespace string) {
 	isCoreSecret := func(apiVersion, kind string) bool {
-		return apiVersion == "v1" && kind == "Secret"
+		gv, err := schema.ParseGroupVersion(apiVersion)
+		return err == nil && gv == corev1.SchemeGroupVersion && kind == "Secret"
 	}
 
 	switch ac := obj.(type) {
@@ -201,6 +204,65 @@ func secretApplyTarget(obj runtime.ApplyConfiguration) (isSecret bool, namespace
 	}
 
 	return false, ""
+}
+
+// Status and SubResource return clients that apply the same namespace check to the parent
+// object. Secrets have no subresources today, so this only keeps the guarantee complete.
+func (c *secretScopedClient) Status() ctrlruntimeclient.SubResourceWriter {
+	return &secretScopedSubResource{reader: nil, writer: c.Client.Status(), client: c}
+}
+
+func (c *secretScopedClient) SubResource(subResource string) ctrlruntimeclient.SubResourceClient {
+	inner := c.Client.SubResource(subResource)
+	return &secretScopedSubResource{reader: inner, writer: inner, client: c}
+}
+
+type secretScopedSubResource struct {
+	reader ctrlruntimeclient.SubResourceReader
+	writer ctrlruntimeclient.SubResourceWriter
+	client *secretScopedClient
+}
+
+func (s *secretScopedSubResource) Get(ctx context.Context, obj ctrlruntimeclient.Object, subResource ctrlruntimeclient.Object, opts ...ctrlruntimeclient.SubResourceGetOption) error {
+	if err := s.client.checkWrite(obj); err != nil {
+		return err
+	}
+
+	return s.reader.Get(ctx, obj, subResource, opts...)
+}
+
+func (s *secretScopedSubResource) Create(ctx context.Context, obj ctrlruntimeclient.Object, subResource ctrlruntimeclient.Object, opts ...ctrlruntimeclient.SubResourceCreateOption) error {
+	if err := s.client.checkWrite(obj); err != nil {
+		return err
+	}
+
+	return s.writer.Create(ctx, obj, subResource, opts...)
+}
+
+func (s *secretScopedSubResource) Update(ctx context.Context, obj ctrlruntimeclient.Object, opts ...ctrlruntimeclient.SubResourceUpdateOption) error {
+	if err := s.client.checkWrite(obj); err != nil {
+		return err
+	}
+
+	return s.writer.Update(ctx, obj, opts...)
+}
+
+func (s *secretScopedSubResource) Patch(ctx context.Context, obj ctrlruntimeclient.Object, patch ctrlruntimeclient.Patch, opts ...ctrlruntimeclient.SubResourcePatchOption) error {
+	if err := s.client.checkWrite(obj); err != nil {
+		return err
+	}
+
+	return s.writer.Patch(ctx, obj, patch, opts...)
+}
+
+func (s *secretScopedSubResource) Apply(ctx context.Context, obj runtime.ApplyConfiguration, opts ...ctrlruntimeclient.SubResourceApplyOption) error {
+	if isSecret, namespace := secretApplyTarget(obj); isSecret {
+		if err := s.client.scope.check(namespace); err != nil {
+			return err
+		}
+	}
+
+	return s.writer.Apply(ctx, obj, opts...)
 }
 
 // secretScopedReader keeps reads live (uncached) and limits Secret reads to --secret-namespaces.

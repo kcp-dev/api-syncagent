@@ -270,6 +270,20 @@ func TestSecretScopedClientRejectsOtherNamespaces(t *testing.T) {
 		"typed apply": func() error {
 			return client.Apply(ctx, corev1ac.Secret("credentials", "other-space"), ctrlruntimeclient.FieldOwner("test"))
 		},
+		"apply with a noncanonical core version": func() error {
+			secret := unstructuredSecret()
+			secret.SetAPIVersion("/v1")
+			secret.SetNamespace("other-space")
+			secret.SetName("credentials")
+			return client.Apply(ctx, ctrlruntimeclient.ApplyConfigurationFromUnstructured(secret), ctrlruntimeclient.FieldOwner("test"))
+		},
+		"status update": func() error {
+			return client.Status().Update(ctx, &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Namespace: "other-space", Name: "credentials"}})
+		},
+		"subresource patch": func() error {
+			secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Namespace: "other-space", Name: "credentials"}}
+			return client.SubResource("anything").Patch(ctx, secret, ctrlruntimeclient.MergeFrom(secret.DeepCopy()))
+		},
 		"client delete all": func() error {
 			return client.DeleteAllOf(ctx, &corev1.Secret{}, ctrlruntimeclient.InNamespace("other-space"))
 		},
