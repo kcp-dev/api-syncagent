@@ -30,6 +30,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/sets"
 	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
+	ctrlruntimeclient "sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 // TestLocalCacheSecretRequestScope checks which Secret list/watch requests the local cache sends
@@ -48,85 +49,98 @@ func TestLocalCacheSecretRequestScope(t *testing.T) {
 			name:             "with --secret-namespaces, only the given namespaces and the agent namespace are cached",
 			secretNamespaces: []string{"sample-space", "other-space", "sample-space"},
 			expected: sets.New(
-				"/api/v1/namespaces/kcp-system/secrets",
+				"/api/v1/namespaces/"+testAgentNamespace+"/secrets",
 				"/api/v1/namespaces/sample-space/secrets",
 				"/api/v1/namespaces/other-space/secrets",
 			),
 		},
 	}
 
+	informers := map[string]func() ctrlruntimeclient.Object{
+		// typed Secrets are used by the object state store
+		"typed": func() ctrlruntimeclient.Object { return &corev1.Secret{} },
+		// unstructured Secrets are used by primary objects and related resources
+		"unstructured": func() ctrlruntimeclient.Object {
+			obj := &unstructured.Unstructured{}
+			obj.SetGroupVersionKind(corev1.SchemeGroupVersion.WithKind("Secret"))
+			return obj
+		},
+	}
+
 	for _, tc := range testcases {
-		t.Run(tc.name, func(t *testing.T) {
-			requested := sets.New[string]()
-			lock := gosync.Mutex{}
+		for informerName, newObject := range informers {
+			t.Run(tc.name+"/"+informerName, func(t *testing.T) {
+				lists := sets.New[string]()
+				paths := sets.New[string]()
+				lock := gosync.Mutex{}
 
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				lock.Lock()
-				requested.Insert(r.URL.Path)
-				lock.Unlock()
+				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					w.Header().Set("Content-Type", "application/json")
 
-				w.Header().Set("Content-Type", "application/json")
-				if r.URL.Query().Get("watch") == "true" {
-					// let the reflector fall back to a regular list request
-					w.WriteHeader(http.StatusNotFound)
-					return
+					lock.Lock()
+					paths.Insert(r.URL.Path)
+					if !isWatch(r) {
+						lists.Insert(r.URL.Path)
+					}
+					lock.Unlock()
+
+					if isWatch(r) {
+						// let the reflector fall back to a regular list request
+						w.WriteHeader(http.StatusNotFound)
+						return
+					}
+
+					_, _ = w.Write([]byte(`{"kind":"SecretList","apiVersion":"v1","metadata":{"resourceVersion":"1"},"items":[]}`))
+				}))
+				defer server.Close()
+
+				opts := NewOptions()
+				opts.Namespace = testAgentNamespace
+				opts.SecretNamespaces = tc.secretNamespaces
+
+				scheme, err := newLocalScheme()
+				if err != nil {
+					t.Fatalf("Failed to create scheme: %v", err)
 				}
 
-				_, _ = w.Write([]byte(`{"kind":"SecretList","apiVersion":"v1","metadata":{"resourceVersion":"1"},"items":[]}`))
-			}))
-			defer server.Close()
+				mapper := meta.NewDefaultRESTMapper(nil)
+				mapper.Add(corev1.SchemeGroupVersion.WithKind("Secret"), meta.RESTScopeNamespace)
 
-			opts := NewOptions()
-			opts.Namespace = "kcp-system"
-			opts.SecretNamespaces = tc.secretNamespaces
+				cacheOpts := newLocalCacheOptions(opts)
+				cacheOpts.Scheme = scheme
+				cacheOpts.Mapper = mapper
 
-			scheme, err := newLocalScheme()
-			if err != nil {
-				t.Fatalf("Failed to create scheme: %v", err)
-			}
+				localCache, err := cache.New(&rest.Config{Host: server.URL}, cacheOpts)
+				if err != nil {
+					t.Fatalf("Failed to create cache: %v", err)
+				}
 
-			mapper := meta.NewDefaultRESTMapper(nil)
-			mapper.Add(corev1.SchemeGroupVersion.WithKind("Secret"), meta.RESTScopeNamespace)
+				ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+				defer cancel()
 
-			cacheOpts := newLocalCacheOptions(opts)
-			cacheOpts.Scheme = scheme
-			cacheOpts.Mapper = mapper
+				if _, err := localCache.GetInformer(ctx, newObject()); err != nil {
+					t.Fatalf("Failed to get Secret informer: %v", err)
+				}
 
-			localCache, err := cache.New(&rest.Config{Host: server.URL}, cacheOpts)
-			if err != nil {
-				t.Fatalf("Failed to create cache: %v", err)
-			}
+				go func() {
+					_ = localCache.Start(ctx)
+				}()
 
-			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-			defer cancel()
+				if !localCache.WaitForCacheSync(ctx) {
+					t.Fatal("Cache did not sync.")
+				}
 
-			// typed Secrets are used by the object state store
-			if _, err := localCache.GetInformer(ctx, &corev1.Secret{}); err != nil {
-				t.Fatalf("Failed to get typed Secret informer: %v", err)
-			}
+				lock.Lock()
+				defer lock.Unlock()
 
-			// unstructured Secrets are used by related resource watches
-			unstructuredSecret := &unstructured.Unstructured{}
-			unstructuredSecret.SetGroupVersionKind(corev1.SchemeGroupVersion.WithKind("Secret"))
+				if !lists.Equal(tc.expected) {
+					t.Fatalf("Expected list requests to %v, but got %v.", sets.List(tc.expected), sets.List(lists))
+				}
 
-			if _, err := localCache.GetInformer(ctx, unstructuredSecret); err != nil {
-				t.Fatalf("Failed to get unstructured Secret informer: %v", err)
-			}
-
-			go func() {
-				_ = localCache.Start(ctx)
-			}()
-
-			if !localCache.WaitForCacheSync(ctx) {
-				t.Fatal("Cache did not sync.")
-			}
-
-			lock.Lock()
-			defer lock.Unlock()
-
-			if !requested.Equal(tc.expected) {
-				t.Fatalf("Expected requests to %v, but got %v.", sets.List(tc.expected), sets.List(requested))
-			}
-		})
+				if extra := paths.Difference(tc.expected); extra.Len() > 0 {
+					t.Fatalf("Expected no requests outside %v, but got %v.", sets.List(tc.expected), sets.List(extra))
+				}
+			})
+		}
 	}
 }

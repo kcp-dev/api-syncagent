@@ -200,8 +200,10 @@ Secrets are the exception. When all Secrets that your PublishedResources use (as
 resource or as related resources) live in known namespaces, start the Agent with
 `--secret-namespaces=<ns1>,<ns2>`. The Agent then caches Secrets only in these namespaces and in
 its own namespace (`--namespace`), so a `Role` and `RoleBinding` per namespace are enough to grant
-`get`, `list` and `watch` on Secrets. A Secret in any other namespace cannot be read by the Agent.
-Without the flag, Secrets are cached cluster-wide.
+`get`, `list` and `watch` on Secrets. The Agent also limits its uncached Secret reads to these
+namespaces. Reading a Secret in any other namespace fails with an error, also when a related
+resource points to it. Without the flag, Secrets are cached cluster-wide. The flag must not be
+empty.
 
 ### kcp RBAC
 

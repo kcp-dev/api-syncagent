@@ -63,6 +63,7 @@ func main() {
 	// ctrl-runtime will have added its --kubeconfig to Go's flag set
 	pflag.CommandLine.AddGoFlagSet(flag.CommandLine)
 	pflag.Parse()
+	opts.RecordParsedFlags(pflag.CommandLine)
 
 	if err := opts.Validate(); err != nil {
 		golog.Fatalf("Invalid command line: %v", err)
@@ -228,7 +229,7 @@ func setupLocalManager(ctx context.Context, opts *Options) (manager.Manager, err
 		restConfig.TLSClientConfig.CAFile = opts.KubeconfigCAFileOverride
 	}
 
-	return manager.New(restConfig, manager.Options{
+	mgr, err := manager.New(restConfig, manager.Options{
 		Scheme: scheme,
 		Cache:  newLocalCacheOptions(opts),
 		BaseContext: func() context.Context {
@@ -240,6 +241,16 @@ func setupLocalManager(ctx context.Context, opts *Options) (manager.Manager, err
 		LeaderElectionNamespace: opts.Namespace,
 		HealthProbeBindAddress:  opts.HealthAddr,
 	})
+	if err != nil {
+		return nil, err
+	}
+
+	if len(opts.SecretNamespaces) == 0 {
+		return mgr, nil
+	}
+
+	// Serve every Secret read from the allowed namespaces only, including unstructured and live reads.
+	return newSecretScopedManager(mgr, secretCacheNamespaces(opts)), nil
 }
 
 func newLocalScheme() (*runtime.Scheme, error) {
@@ -269,11 +280,8 @@ func newLocalCacheOptions(opts *Options) cache.Options {
 		return cache.Options{}
 	}
 
-	namespaces := map[string]cache.Config{
-		opts.Namespace: {},
-	}
-
-	for _, namespace := range opts.SecretNamespaces {
+	namespaces := map[string]cache.Config{}
+	for namespace := range secretCacheNamespaces(opts) {
 		namespaces[namespace] = cache.Config{}
 	}
 
@@ -282,6 +290,12 @@ func newLocalCacheOptions(opts *Options) cache.Options {
 			&corev1.Secret{}: {Namespaces: namespaces},
 		},
 	}
+}
+
+// secretCacheNamespaces returns the namespaces in which the Agent reads Secrets on the service
+// cluster: --secret-namespaces and the Agent's own namespace, where it stores object state.
+func secretCacheNamespaces(opts *Options) sets.Set[string] {
+	return sets.New(opts.SecretNamespaces...).Insert(opts.Namespace)
 }
 
 func loadKubeconfig(filename string) (*rest.Config, error) {

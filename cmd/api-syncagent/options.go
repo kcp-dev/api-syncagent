@@ -92,6 +92,10 @@ type Options struct {
 	// agent's own Namespace is always included because the object state is stored there.
 	// When empty, Secrets are cached in all namespaces.
 	SecretNamespaces []string
+
+	// secretNamespacesSet records that --secret-namespaces was given, so that an empty
+	// value is rejected instead of silently caching Secrets cluster-wide.
+	secretNamespacesSet bool
 }
 
 func NewOptions() *Options {
@@ -164,6 +168,10 @@ func (o *Options) Validate() error {
 		errs = append(errs, errors.New("--cache-sync-timeout must be greater than zero"))
 	}
 
+	if o.secretNamespacesSet && len(o.SecretNamespaces) == 0 {
+		errs = append(errs, errors.New("--secret-namespaces must not be empty; omit the flag to cache Secrets in all namespaces"))
+	}
+
 	for _, namespace := range o.SecretNamespaces {
 		if e := validation.IsDNS1123Label(namespace); len(e) > 0 {
 			errs = append(errs, fmt.Errorf("invalid namespace %q in --secret-namespaces: %v", namespace, e))
@@ -196,4 +204,10 @@ func (o *Options) Complete() error {
 	}
 
 	return utilerrors.NewAggregate(errs)
+}
+
+// RecordParsedFlags records which optional flags were given on the command line. Call it after
+// the flags were parsed and before Validate.
+func (o *Options) RecordParsedFlags(flags *pflag.FlagSet) {
+	o.secretNamespacesSet = flags.Changed("secret-namespaces")
 }

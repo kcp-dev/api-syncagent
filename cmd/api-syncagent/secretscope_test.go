@@ -1,0 +1,307 @@
+/*
+Copyright 2026 The KCP Authors.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	gosync "sync"
+	"testing"
+	"time"
+
+	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/sets"
+	"k8s.io/client-go/rest"
+	"sigs.k8s.io/controller-runtime/pkg/cache"
+	ctrlruntimeclient "sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
+)
+
+const testAgentNamespace = "kcp-system"
+
+func isWatch(r *http.Request) bool {
+	return r.URL.Query().Get("watch") == "true"
+}
+
+// namespacedSecretServer serves Secrets only through namespaced paths, like an API server would
+// for an Agent with namespace-scoped RBAC: cluster-wide Secret requests are forbidden. It records
+// each request as "<verb> <path>", with verb list, watch or get.
+type namespacedSecretServer struct {
+	*httptest.Server
+
+	lock     gosync.Mutex
+	requests []string
+}
+
+func newNamespacedSecretServer(t *testing.T) *namespacedSecretServer {
+	t.Helper()
+
+	s := &namespacedSecretServer{}
+	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+
+		// discovery for the RESTMapper
+		switch r.URL.Path {
+		case "/api":
+			_, _ = w.Write([]byte(`{"kind":"APIVersions","versions":["v1"]}`))
+			return
+		case "/api/v1":
+			_, _ = w.Write([]byte(`{"kind":"APIResourceList","groupVersion":"v1","resources":[{"name":"secrets","singularName":"secret","namespaced":true,"kind":"Secret","verbs":["get","list","watch"]}]}`))
+			return
+		case "/apis":
+			_, _ = w.Write([]byte(`{"kind":"APIGroupList","apiVersion":"v1","groups":[]}`))
+			return
+		}
+
+		verb := "get"
+		if isWatch(r) {
+			verb = "watch"
+		} else if strings.HasSuffix(r.URL.Path, "/secrets") {
+			verb = "list"
+		}
+
+		s.lock.Lock()
+		s.requests = append(s.requests, verb+" "+r.URL.Path)
+		s.lock.Unlock()
+
+		if !strings.HasPrefix(r.URL.Path, "/api/v1/namespaces/") {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"Forbidden","code":403}`))
+			return
+		}
+
+		if verb == "watch" {
+			// let the reflector fall back to a regular list request
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+
+		namespace := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/v1/namespaces/"), "/")[0]
+		secret := fmt.Sprintf(`{"kind":"Secret","apiVersion":"v1","metadata":{"name":"credentials","namespace":%q,"resourceVersion":"1"}}`, namespace)
+
+		if verb == "get" {
+			_, _ = w.Write([]byte(secret))
+			return
+		}
+
+		_, _ = fmt.Fprintf(w, `{"kind":"SecretList","apiVersion":"v1","metadata":{"resourceVersion":"1"},"items":[%s]}`, secret)
+	}))
+	t.Cleanup(s.Close)
+
+	return s
+}
+
+func (s *namespacedSecretServer) recorded() []string {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+
+	return append([]string(nil), s.requests...)
+}
+
+func (s *namespacedSecretServer) reset() {
+	s.lock.Lock()
+	defer s.lock.Unlock()
+
+	s.requests = nil
+}
+
+func unstructuredSecret() *unstructured.Unstructured {
+	obj := &unstructured.Unstructured{}
+	obj.SetGroupVersionKind(corev1.SchemeGroupVersion.WithKind("Secret"))
+
+	return obj
+}
+
+func unstructuredSecretList() *unstructured.UnstructuredList {
+	list := &unstructured.UnstructuredList{}
+	list.SetGroupVersionKind(corev1.SchemeGroupVersion.WithKind("SecretList"))
+
+	return list
+}
+
+// newScopedClients returns the scoped client (backed by a started, namespace-scoped cache) and the
+// scoped live reader for --namespace=kcp-system and --secret-namespaces=sample-space.
+func newScopedClients(ctx context.Context, t *testing.T, server *namespacedSecretServer) (ctrlruntimeclient.Client, ctrlruntimeclient.Reader) {
+	t.Helper()
+
+	opts := NewOptions()
+	opts.Namespace = testAgentNamespace
+	opts.SecretNamespaces = []string{"sample-space"}
+
+	scheme, err := newLocalScheme()
+	if err != nil {
+		t.Fatalf("Failed to create scheme: %v", err)
+	}
+
+	cfg := &rest.Config{Host: server.URL}
+
+	httpClient, err := rest.HTTPClientFor(cfg)
+	if err != nil {
+		t.Fatalf("Failed to create HTTP client: %v", err)
+	}
+
+	mapper, err := apiutil.NewDynamicRESTMapper(cfg, httpClient)
+	if err != nil {
+		t.Fatalf("Failed to create RESTMapper: %v", err)
+	}
+
+	cacheOpts := newLocalCacheOptions(opts)
+	cacheOpts.Scheme = scheme
+	cacheOpts.Mapper = mapper
+
+	localCache, err := cache.New(cfg, cacheOpts)
+	if err != nil {
+		t.Fatalf("Failed to create cache: %v", err)
+	}
+
+	go func() {
+		_ = localCache.Start(ctx)
+	}()
+
+	if !localCache.WaitForCacheSync(ctx) {
+		t.Fatal("Cache did not start.")
+	}
+
+	// the default manager client: cached for typed objects, live for unstructured objects
+	liveClient, err := ctrlruntimeclient.New(cfg, ctrlruntimeclient.Options{Scheme: scheme, Mapper: mapper})
+	if err != nil {
+		t.Fatalf("Failed to create client: %v", err)
+	}
+
+	scope := &secretScope{namespaces: secretCacheNamespaces(opts), scheme: scheme}
+
+	return &secretScopedClient{Client: liveClient, cache: localCache, scope: scope},
+		&secretScopedReader{Reader: liveClient, scope: scope}
+}
+
+func TestSecretScopedClientReadsUnstructuredSecretsFromTheCache(t *testing.T) {
+	server := newNamespacedSecretServer(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+
+	client, _ := newScopedClients(ctx, t, server)
+
+	// the primary object lookup and the related resource resolution use unstructured Secrets
+	secret := unstructuredSecret()
+	if err := client.Get(ctx, types.NamespacedName{Namespace: "sample-space", Name: "credentials"}, secret); err != nil {
+		t.Fatalf("Failed to get Secret: %v", err)
+	}
+
+	list := unstructuredSecretList()
+	if err := client.List(ctx, list); err != nil {
+		t.Fatalf("Failed to list Secrets: %v", err)
+	}
+
+	if namespaces := sets.New[string](); len(list.Items) != 2 {
+		t.Fatalf("Expected the Secrets of the two cached namespaces, but got %d.", len(list.Items))
+	} else {
+		for _, item := range list.Items {
+			namespaces.Insert(item.GetNamespace())
+		}
+
+		if !namespaces.Equal(sets.New(testAgentNamespace, "sample-space")) {
+			t.Fatalf("Expected Secrets from kcp-system and sample-space, but got %v.", sets.List(namespaces))
+		}
+	}
+
+	for _, request := range server.recorded() {
+		if !strings.HasPrefix(request, "list /api/v1/namespaces/") && !strings.HasPrefix(request, "watch /api/v1/namespaces/") {
+			t.Errorf("Expected only namespaced list and watch requests from the cache, but got %q.", request)
+		}
+	}
+}
+
+func TestSecretScopedClientRejectsOtherNamespaces(t *testing.T) {
+	server := newNamespacedSecretServer(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+
+	client, reader := newScopedClients(ctx, t, server)
+
+	key := types.NamespacedName{Namespace: "other-space", Name: "credentials"}
+
+	for name, read := range map[string]func() error{
+		"client get": func() error { return client.Get(ctx, key, unstructuredSecret()) },
+		"client list": func() error {
+			return client.List(ctx, unstructuredSecretList(), ctrlruntimeclient.InNamespace("other-space"))
+		},
+		"typed get":  func() error { return client.Get(ctx, key, &corev1.Secret{}) },
+		"reader get": func() error { return reader.Get(ctx, key, unstructuredSecret()) },
+		"reader list": func() error {
+			return reader.List(ctx, unstructuredSecretList(), ctrlruntimeclient.InNamespace("other-space"))
+		},
+	} {
+		if err := read(); !errors.Is(err, errSecretNamespace) {
+			t.Errorf("%s: expected errSecretNamespace, but got %v.", name, err)
+		}
+	}
+
+	for _, request := range server.recorded() {
+		if strings.Contains(request, "/other-space/") {
+			t.Errorf("Expected no request to other-space, but got %q.", request)
+		}
+	}
+}
+
+// TestSecretScopedReaderStaysLiveAndNamespaced covers the pre-delete confirmation, which reads the
+// origin side live. A List without a namespace must not become a cluster-wide request.
+func TestSecretScopedReaderStaysLiveAndNamespaced(t *testing.T) {
+	server := newNamespacedSecretServer(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+
+	_, reader := newScopedClients(ctx, t, server)
+	server.reset()
+
+	if err := reader.Get(ctx, types.NamespacedName{Namespace: "sample-space", Name: "credentials"}, unstructuredSecret()); err != nil {
+		t.Fatalf("Failed to get Secret: %v", err)
+	}
+
+	list := unstructuredSecretList()
+	if err := reader.List(ctx, list); err != nil {
+		t.Fatalf("Failed to list Secrets: %v", err)
+	}
+
+	if len(list.Items) != 2 {
+		t.Fatalf("Expected 2 Secrets, but got %d.", len(list.Items))
+	}
+
+	typedList := &corev1.SecretList{}
+	if err := reader.List(ctx, typedList); err != nil {
+		t.Fatalf("Failed to list typed Secrets: %v", err)
+	}
+
+	if len(typedList.Items) != 2 {
+		t.Fatalf("Expected 2 typed Secrets, but got %d.", len(typedList.Items))
+	}
+
+	expected := sets.New(
+		"get /api/v1/namespaces/sample-space/secrets/credentials",
+		"list /api/v1/namespaces/"+testAgentNamespace+"/secrets",
+		"list /api/v1/namespaces/sample-space/secrets",
+	)
+
+	if got := sets.New(server.recorded()...); !got.Equal(expected) {
+		t.Fatalf("Expected live requests %v, but got %v.", sets.List(expected), sets.List(got))
+	}
+}

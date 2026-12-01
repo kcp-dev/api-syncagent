@@ -1,0 +1,180 @@
+/*
+Copyright 2026 The KCP Authors.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"k8s.io/apimachinery/pkg/api/meta"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/util/sets"
+	ctrlruntimeclient "sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
+	"sigs.k8s.io/controller-runtime/pkg/manager"
+)
+
+// errSecretNamespace is returned for a Secret read outside of --secret-namespaces.
+var errSecretNamespace = errors.New("namespace is not in --secret-namespaces")
+
+// secretScope limits Secret reads on the service cluster to a set of namespaces. With
+// --secret-namespaces, the Agent may only have namespace-scoped RBAC for Secrets, so every
+// Secret read must stay inside these namespaces: cluster-wide requests would be forbidden, and
+// a read in another namespace would contradict the documented scope.
+type secretScope struct {
+	namespaces sets.Set[string]
+	scheme     *runtime.Scheme
+}
+
+func (s *secretScope) isSecret(obj runtime.Object) bool {
+	gvk, err := apiutil.GVKForObject(obj, s.scheme)
+	if err != nil {
+		return false
+	}
+
+	return gvk.Group == "" && gvk.Version == "v1" && (gvk.Kind == "Secret" || gvk.Kind == "SecretList")
+}
+
+func (s *secretScope) check(namespace string) error {
+	if !s.namespaces.Has(namespace) {
+		return fmt.Errorf("cannot read Secrets in namespace %q: %w", namespace, errSecretNamespace)
+	}
+
+	return nil
+}
+
+func listNamespace(opts []ctrlruntimeclient.ListOption) string {
+	listOpts := &ctrlruntimeclient.ListOptions{}
+	listOpts.ApplyOptions(opts)
+
+	return listOpts.Namespace
+}
+
+// secretScopedClient serves Secret reads from the namespace-scoped cache, also for unstructured
+// objects, which the default client would read live and cluster-wide. Other objects and all
+// writes use the wrapped client unchanged.
+type secretScopedClient struct {
+	ctrlruntimeclient.Client
+	cache ctrlruntimeclient.Reader
+	scope *secretScope
+}
+
+func (c *secretScopedClient) Get(ctx context.Context, key ctrlruntimeclient.ObjectKey, obj ctrlruntimeclient.Object, opts ...ctrlruntimeclient.GetOption) error {
+	if !c.scope.isSecret(obj) {
+		return c.Client.Get(ctx, key, obj, opts...)
+	}
+
+	if err := c.scope.check(key.Namespace); err != nil {
+		return err
+	}
+
+	return c.cache.Get(ctx, key, obj, opts...)
+}
+
+// List of Secrets without a namespace returns the Secrets of all --secret-namespaces, because the
+// cache holds only these.
+func (c *secretScopedClient) List(ctx context.Context, list ctrlruntimeclient.ObjectList, opts ...ctrlruntimeclient.ListOption) error {
+	if !c.scope.isSecret(list) {
+		return c.Client.List(ctx, list, opts...)
+	}
+
+	if namespace := listNamespace(opts); namespace != "" {
+		if err := c.scope.check(namespace); err != nil {
+			return err
+		}
+	}
+
+	return c.cache.List(ctx, list, opts...)
+}
+
+// secretScopedReader keeps reads live (uncached) and limits Secret reads to --secret-namespaces.
+// A List of Secrets without a namespace is sent as one request per namespace.
+type secretScopedReader struct {
+	ctrlruntimeclient.Reader
+	scope *secretScope
+}
+
+func (r *secretScopedReader) Get(ctx context.Context, key ctrlruntimeclient.ObjectKey, obj ctrlruntimeclient.Object, opts ...ctrlruntimeclient.GetOption) error {
+	if r.scope.isSecret(obj) {
+		if err := r.scope.check(key.Namespace); err != nil {
+			return err
+		}
+	}
+
+	return r.Reader.Get(ctx, key, obj, opts...)
+}
+
+func (r *secretScopedReader) List(ctx context.Context, list ctrlruntimeclient.ObjectList, opts ...ctrlruntimeclient.ListOption) error {
+	if !r.scope.isSecret(list) {
+		return r.Reader.List(ctx, list, opts...)
+	}
+
+	if namespace := listNamespace(opts); namespace != "" {
+		if err := r.scope.check(namespace); err != nil {
+			return err
+		}
+
+		return r.Reader.List(ctx, list, opts...)
+	}
+
+	var items []runtime.Object
+	for _, namespace := range sets.List(r.scope.namespaces) {
+		part, ok := list.DeepCopyObject().(ctrlruntimeclient.ObjectList)
+		if !ok {
+			return fmt.Errorf("cannot copy %T", list)
+		}
+
+		if err := r.Reader.List(ctx, part, append(opts, ctrlruntimeclient.InNamespace(namespace))...); err != nil {
+			return err
+		}
+
+		partItems, err := meta.ExtractList(part)
+		if err != nil {
+			return err
+		}
+
+		items = append(items, partItems...)
+	}
+
+	return meta.SetList(list, items)
+}
+
+// secretScopedManager hands out a client and an API reader that respect --secret-namespaces.
+type secretScopedManager struct {
+	manager.Manager
+	client    ctrlruntimeclient.Client
+	apiReader ctrlruntimeclient.Reader
+}
+
+func newSecretScopedManager(mgr manager.Manager, namespaces sets.Set[string]) manager.Manager {
+	scope := &secretScope{namespaces: namespaces, scheme: mgr.GetScheme()}
+
+	return &secretScopedManager{
+		Manager:   mgr,
+		client:    &secretScopedClient{Client: mgr.GetClient(), cache: mgr.GetCache(), scope: scope},
+		apiReader: &secretScopedReader{Reader: mgr.GetAPIReader(), scope: scope},
+	}
+}
+
+func (m *secretScopedManager) GetClient() ctrlruntimeclient.Client {
+	return m.client
+}
+
+func (m *secretScopedManager) GetAPIReader() ctrlruntimeclient.Reader {
+	return m.apiReader
+}
