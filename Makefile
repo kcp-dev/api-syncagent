@@ -208,8 +208,7 @@ update-tools: clean-tools install-boilerplate install-gimps install-golangci-lin
 ############################################################################
 ### docs
 
-VENVDIR=$(abspath docs/venv)
-REQUIREMENTS_TXT=docs/requirements.txt
+UV ?= uv
 
 .PHONY: generate-api-docs
 generate-api-docs: ## Generate api docs
@@ -217,18 +216,13 @@ generate-api-docs: ## Generate api docs
 	docs/generators/crd-ref/run-crd-ref-gen.sh
 
 .PHONY: local-docs
-local-docs: venv ## Run mkdocs serve
-	. $(VENV)/activate; \
-	VENV=$(VENV) cd docs && mkdocs serve
+local-docs: ## Run zensical serve
+	cd docs && $(UV) run zensical serve
 
 .PHONY: serve-docs
-serve-docs: venv ## Serve docs
-	. $(VENV)/activate; \
-	VENV=$(VENV) REMOTE=$(REMOTE) BRANCH=$(BRANCH) docs/scripts/serve-docs.sh
+serve-docs: ## Serve docs
+	cd docs && REMOTE=$(REMOTE) BRANCH=$(BRANCH) $(UV) run scripts/serve-docs.sh
 
 .PHONY: deploy-docs
-deploy-docs: venv ## Deploy docs
-	. $(VENV)/activate; \
-	REMOTE=$(REMOTE) BRANCH=$(BRANCH) docs/scripts/deploy-docs.sh
-
-include Makefile.venv
+deploy-docs: ## Deploy docs
+	cd docs && REMOTE=$(REMOTE) BRANCH=$(BRANCH) $(UV) run scripts/deploy-docs.sh

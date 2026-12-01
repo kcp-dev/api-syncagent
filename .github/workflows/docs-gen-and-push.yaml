@@ -41,10 +41,15 @@ jobs:
 
       - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548 #tag=v6.1.0
         with:
-          python-version: '3.10'
-          cache: 'pip'
+          python-version: '3.13'
 
-      # mike does not support giving CLI flags for mkdocs, but we also do not
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # tag=v10.3.3
+        with:
+          version: "0.12.23"
+          enable-cache: true
+          cache-dependency-glob: docs/uv.lock
+
+      # mike does not support giving CLI flags for zensical, but we also do not
       # want to permanently enable strict mode, so here we enable it just for this
       # task
       - run: |

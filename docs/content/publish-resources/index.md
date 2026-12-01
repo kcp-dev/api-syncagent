@@ -139,7 +139,6 @@ conventions of whatever tooling ultimately processes the resources locally.
 
 This snippet shows the implicit default configuration:
 
-{% raw %}
 ```yaml
 apiVersion: syncagent.kcp.io/v1alpha1
 kind: PublishedResource
@@ -151,7 +150,6 @@ spec:
     namespace: '{{ .ClusterName }}'
     name: '{{ .Object.metadata.namespace | sha3short }}-{{ .Object.metadata.name | sha3short }}'
 ```
-{% endraw %}
 
 This configuration ensures that no collisions will happen: Each workspace in
 kcp will create a namespace on the local cluster, with a combination of namespace and name hashes
@@ -187,7 +185,6 @@ PublishedResources over to Go templates.
 
 The following table shows the available variables and their modern replacements:
 
-{% raw %}
 | Deprecated Variable    | Go Template                                     | Description |
 | ---------------------- | ----------------------------------------------- | ----------- |
 | `$remoteClusterName`   | `{{ .ClusterName }}`                            | the workspace's cluster name (e.g. "1084s8ceexsehjm2") |
@@ -195,7 +192,6 @@ The following table shows the available variables and their modern replacements:
 | `$remoteNamespaceHash` | `{{ .Object.metadata.namespace \| shortHash }}` | first 20 hex characters of the SHA-1 hash of `$remoteNamespace` |
 | `$remoteName`          | `{{ .Object.metadata.name }}`                   | the original name of the object inside the workspace (rarely used to construct local namespace names) |
 | `$remoteNameHash`      | `{{ .Object.metadata.name \| shortHash }}`      | first 20 hex characters of the SHA-1 hash of `$remoteName` |
-{% endraw %}
 
 Note that `ClusterPath` was never available in `$variable` form.
 
@@ -253,13 +249,11 @@ usual path, without a leading dot.
 
 #### Template
 
-{% raw %}
 ```yaml
 template:
   path: "json.path[expression]"
   template: "{{ .LocalObject.metadata.namespace }}"
 ```
-{% endraw %}
 
 This mutation applies a Go template expression to a single value inside the document. JSON path is the
 usual path, without a leading dot.
@@ -325,7 +319,6 @@ metadata:
 spec: {}
 ```
 
-{% raw %}
 ```yaml
 apiVersion: syncagent.kcp.io/v1alpha1
 kind: PublishedResource
@@ -360,4 +353,3 @@ spec:
         template:
           template: '{{ .Object.spec.secretName }}'
 ```
-{% endraw %}

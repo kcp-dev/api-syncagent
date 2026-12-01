@@ -279,7 +279,6 @@ a list of values, the regular expression is applied to each individual value).
 
 Here's an example on how to use references to locate the related object.
 
-{% raw %}
 ```yaml
 apiVersion: syncagent.kcp.io/v1alpha1
 kind: PublishedResource
@@ -332,7 +331,6 @@ spec:
         #       pattern: '...'
         #       replacement: '...'
 ```
-{% endraw %}
 
 ### Templates
 
@@ -369,12 +367,11 @@ type localObjectNamingContext struct {
 In the simplest form, a template can replace a reference:
 
 * reference: `.spec.secretName`
-* Go template: {% raw %}`{{ .Object.spec.secretName }}`{% endraw %}
+* Go template: `{{ .Object.spec.secretName }}`
 
 Just like with references, the configured template is evaluated twice, once for each side of the
 synchronization. You can use the `Side` variable to allow for fully customized names on each side:
 
-{% raw %}
 ```yaml
 spec:
   ...
@@ -385,7 +382,6 @@ spec:
         template:
           template: `{{ if eq .Side "kcp" }}name-in-kcp{{ else }}name-on-service-cluster{{ end }}`
 ```
-{% endraw %}
 
 See [Templating](templating.md) for more information on how to use templates in PublishedResources.
 
@@ -423,7 +419,6 @@ how peculiar the underlying operators on the service clusters are.
 
 Here is an example on how to use label selectors:
 
-{% raw %}
 ```yaml
 apiVersion: syncagent.kcp.io/v1alpha1
 kind: PublishedResource
@@ -491,7 +486,6 @@ spec:
         #       pattern: '...'
         #       replacement: '...'
 ```
-{% endraw %}
 
 There are two possible usages of Go templates when using label selectors. See [Templating](templating.md)
 for more information on how to use templates in PublishedResources in general.
@@ -593,7 +587,6 @@ related resource this means a `watch` must be configured, otherwise a deleted so
 only be noticed on the next incidental reconcile of the primary. The CRD enforces this: setting
 `cleanupPolicy: MatchOrigin` together with `origin: service` requires a `watch` block.
 
-{% raw %}
 ```yaml
 apiVersion: syncagent.kcp.io/v1alpha1
 kind: PublishedResource
@@ -621,7 +614,6 @@ spec:
           matchLabels:
             example.com/managed: "true"
 ```
-{% endraw %}
 
 !!! note
     The deprecated boolean `cleanup` field still works for backwards compatibility. When
