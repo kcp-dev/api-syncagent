@@ -24,8 +24,11 @@ access to the APIs inside kcp.
         <link rel="next" href="../../../../contributing/metadata/">
       
       
+        
+      
+      
       <link rel="icon" href="../../../../favicons/favicon.ico">
-      <meta name="generator" content="mkdocs-1.5.3, mkdocs-material-9.5.17">
+      <meta name="generator" content="zensical-0.0.67">
     
     
       
@@ -33,10 +36,15 @@ access to the APIs inside kcp.
       
     
     
-      <link rel="stylesheet" href="../../../../assets/stylesheets/main.bcfcd587.min.css">
       
         
-        <link rel="stylesheet" href="../../../../assets/stylesheets/palette.06af60db.min.css">
+      
+      <link rel="stylesheet" href="../../../../assets/stylesheets/modern/main.4ae390e2.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../../../assets/stylesheets/modern/palette.96d1a7e4.min.css">
       
       
 
@@ -50,18 +58,17 @@ access to the APIs inside kcp.
         
         
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
-        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,500,500i,700,700i%7CJetBrains+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
       
     
     
       <link rel="stylesheet" href="../../../../stylesheets/crd.css">
     
-    <script>__md_scope=new URL("../../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
     
       
 
-    
     
     
   </head>
@@ -79,7 +86,7 @@ access to the APIs inside kcp.
     
     <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
     <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
-    <label class="md-overlay" for="__drawer"></label>
+    <label class="md-overlay" for="__drawer" aria-label="Navigation"></label>
     <div data-md-component="skip">
       
         
@@ -103,12 +110,12 @@ access to the APIs inside kcp.
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href="../../../.." title="api-syncagent" class="md-header__button md-logo" aria-label="api-syncagent" data-md-component="logo">
       
-  <img src="../../../../logo.svg" alt="logo">
+  <img src="../../../../logo.svg" alt="api-syncagent">
 
     </a>
-    <label class="md-header__button md-icon" for="__drawer">
+    <label class="md-header__button md-icon" for="__drawer" aria-label="Navigation">
       
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3V6m0 5h18v2H3v-2m0 5h18v2H3v-2Z"/></svg>
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
     </label>
     <div class="md-header__title" data-md-component="header-title">
       <div class="md-header__ellipsis">
@@ -136,7 +143,7 @@ access to the APIs inside kcp.
     <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
     
       <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m14.3 16-.7-2h-3.2l-.7 2H7.8L11 7h2l3.2 9h-1.9M20 8.69V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12 20 8.69m-9.15 3.96h2.3L12 9l-1.15 3.65Z"/></svg>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m14.3 16-.7-2h-3.2l-.7 2H7.8L11 7h2l3.2 9zM20 8.69V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12zm-9.15 3.96h2.3L12 9z"/></svg>
       </label>
     
   
@@ -146,7 +153,7 @@ access to the APIs inside kcp.
     <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="white" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
     
       <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_2" hidden>
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12 20 8.69Z"/></svg>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
       </label>
     
   
@@ -156,7 +163,7 @@ access to the APIs inside kcp.
     <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="indigo"  aria-label="Switch to system preference"  type="radio" name="__palette" id="__palette_2">
     
       <label class="md-header__button md-icon" title="Switch to system preference" for="__palette_0" hidden>
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12c0-2.42-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12 20 8.69Z"/></svg>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
       </label>
     
   
@@ -164,60 +171,36 @@ access to the APIs inside kcp.
       
     
     
-      <script>var media,input,key,value,palette=__md_get("__palette");if(palette&&palette.color){"(prefers-color-scheme)"===palette.color.media&&(media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']"),palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent"));for([key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
     
     
     
-      <label class="md-header__button md-icon" for="__search">
-        
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.516 6.516 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5Z"/></svg>
-      </label>
-      <div class="md-search" data-md-component="search" role="dialog">
-  <label class="md-search__overlay" for="__search"></label>
-  <div class="md-search__inner" role="search">
-    <form class="md-search__form" name="search">
-      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
-      <label class="md-search__icon md-icon" for="__search">
-        
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.516 6.516 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5Z"/></svg>
-        
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11h12Z"/></svg>
-      </label>
-      <nav class="md-search__options" aria-label="Search">
-        
-        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
-          
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41Z"/></svg>
-        </button>
-      </nav>
       
-    </form>
-    <div class="md-search__output">
-      <div class="md-search__scrollwrap" data-md-scrollfix>
-        <div class="md-search-result" data-md-component="search-result">
-          <div class="md-search-result__meta">
-            Initializing search
-          </div>
-          <ol class="md-search-result__list" role="presentation"></ol>
-        </div>
-      </div>
-    </div>
-  </div>
+      
+        <label class="md-header__button md-icon" for="__search" aria-label="Search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
 </div>
+      
     
-    
-      <div class="md-header__source">
+    <div class="md-header__source">
+      
         <a href="https://github.com/kcp-dev/api-syncagent" title="Go to repository" class="md-source" data-md-component="source">
   <div class="md-source__icon md-icon">
     
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.5.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2023 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81z"/></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
   </div>
   <div class="md-source__repository">
     kcp-dev/api-syncagent
   </div>
 </a>
-      </div>
-    
+      
+    </div>
   </nav>
   
 </header>
@@ -236,13 +219,23 @@ access to the APIs inside kcp.
   
   
   
+  
+    
+      
+      
+        
+          
+        
+      
+        
+      
+    
+    
     
     
       <li class="md-tabs__item">
         <a href="../../../.." class="md-tabs__link">
           
-  
-    
   
   Home
 
@@ -256,11 +249,10 @@ access to the APIs inside kcp.
   
   
   
+  
     <li class="md-tabs__item">
       <a href="../../../../getting-started/" class="md-tabs__link">
         
-  
-    
   
   Getting Started
 
@@ -273,13 +265,29 @@ access to the APIs inside kcp.
   
   
   
+  
+    
+      
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
     
     
       <li class="md-tabs__item">
         <a href="../../../../publish-resources/" class="md-tabs__link">
           
-  
-    
   
   Publishing Resources
 
@@ -293,11 +301,10 @@ access to the APIs inside kcp.
   
   
   
+  
     <li class="md-tabs__item">
       <a href="../../../../consuming-services/" class="md-tabs__link">
         
-  
-    
   
   Consuming Services
 
@@ -310,11 +317,10 @@ access to the APIs inside kcp.
   
   
   
+  
     <li class="md-tabs__item">
       <a href="../../../../faq/" class="md-tabs__link">
         
-  
-    
   
   FAQ
 
@@ -326,16 +332,26 @@ access to the APIs inside kcp.
         
   
   
+  
     
   
   
+    
+      
+      
+        
+          
+        
+      
+        
+      
+    
+    
     
     
       <li class="md-tabs__item md-tabs__item--active">
         <a href="../../../" class="md-tabs__link">
           
-  
-    
   
   Reference
 
@@ -349,13 +365,21 @@ access to the APIs inside kcp.
   
   
   
+  
+    
+      
+      
+        
+      
+        
+      
+    
+    
     
     
       <li class="md-tabs__item">
         <a href="../../../../contributing/metadata/" class="md-tabs__link">
           
-  
-    
   
   Contributing
 
@@ -389,7 +413,7 @@ access to the APIs inside kcp.
   <label class="md-nav__title" for="__drawer">
     <a href="../../../.." title="api-syncagent" class="md-nav__button md-logo" aria-label="api-syncagent" data-md-component="logo">
       
-  <img src="../../../../logo.svg" alt="logo">
+  <img src="../../../../logo.svg" alt="api-syncagent">
 
     </a>
     api-syncagent
@@ -399,7 +423,7 @@ access to the APIs inside kcp.
       <a href="https://github.com/kcp-dev/api-syncagent" title="Go to repository" class="md-source" data-md-component="source">
   <div class="md-source__icon md-icon">
     
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.5.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2023 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81z"/></svg>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
   </div>
   <div class="md-source__repository">
     kcp-dev/api-syncagent
@@ -426,6 +450,7 @@ access to the APIs inside kcp.
       
     
     
+    
       
       
     
@@ -439,14 +464,19 @@ access to the APIs inside kcp.
         <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_1" >
         
           
-          
           <div class="md-nav__link md-nav__container">
             <a href="../../../.." class="md-nav__link ">
               
   
+  
   <span class="md-ellipsis">
-    Home
+    
+  
+  Home
+
+    
   </span>
+  
   
 
             </a>
@@ -458,17 +488,21 @@ access to the APIs inside kcp.
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_1">
-            <span class="md-nav__icon md-icon"></span>
-            Home
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_1">
+              <span class="md-nav__icon md-icon"></span>
               
-            
+  
+  Home
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+              
+                
+                  
   
   
   
@@ -477,19 +511,26 @@ access to the APIs inside kcp.
       <a href="../../../../kube-bind/" class="md-nav__link">
         
   
+  
   <span class="md-ellipsis">
-    Comparison with kube-bind
+    
+  
+  Comparison with kube-bind
+
+    
   </span>
+  
   
 
       </a>
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
@@ -505,9 +546,15 @@ access to the APIs inside kcp.
       <a href="../../../../getting-started/" class="md-nav__link">
         
   
+  
   <span class="md-ellipsis">
-    Getting Started
+    
+  
+  Getting Started
+
+    
   </span>
+  
   
 
       </a>
@@ -536,6 +583,7 @@ access to the APIs inside kcp.
       
         
       
+    
     
     
       
@@ -551,14 +599,19 @@ access to the APIs inside kcp.
         <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
         
           
-          
           <div class="md-nav__link md-nav__container">
             <a href="../../../../publish-resources/" class="md-nav__link ">
               
   
+  
   <span class="md-ellipsis">
-    Publishing Resources
+    
+  
+  Publishing Resources
+
+    
   </span>
+  
   
 
             </a>
@@ -570,17 +623,21 @@ access to the APIs inside kcp.
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3">
-            <span class="md-nav__icon md-icon"></span>
-            Publishing Resources
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
               
-            
+  
+  Publishing Resources
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+              
+                
+                  
   
   
   
@@ -589,19 +646,25 @@ access to the APIs inside kcp.
       <a href="../../../../publish-resources/related-resources/" class="md-nav__link">
         
   
+  
   <span class="md-ellipsis">
-    Related Resources
+    
+  
+  Related Resources
+
+    
   </span>
+  
   
 
       </a>
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -610,19 +673,25 @@ access to the APIs inside kcp.
       <a href="../../../../publish-resources/templating/" class="md-nav__link">
         
   
+  
   <span class="md-ellipsis">
-    Templating
+    
+  
+  Templating
+
+    
   </span>
+  
   
 
       </a>
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -631,19 +700,25 @@ access to the APIs inside kcp.
       <a href="../../../../publish-resources/api-lifecycle/" class="md-nav__link">
         
   
+  
   <span class="md-ellipsis">
-    API Lifecycle
+    
+  
+  API Lifecycle
+
+    
   </span>
+  
   
 
       </a>
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -652,19 +727,26 @@ access to the APIs inside kcp.
       <a href="../../../../publish-resources/technical-details/" class="md-nav__link">
         
   
+  
   <span class="md-ellipsis">
-    Technical Details
+    
+  
+  Technical Details
+
+    
   </span>
+  
   
 
       </a>
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
@@ -680,9 +762,15 @@ access to the APIs inside kcp.
       <a href="../../../../consuming-services/" class="md-nav__link">
         
   
+  
   <span class="md-ellipsis">
-    Consuming Services
+    
+  
+  Consuming Services
+
+    
   </span>
+  
   
 
       </a>
@@ -700,9 +788,15 @@ access to the APIs inside kcp.
       <a href="../../../../faq/" class="md-nav__link">
         
   
+  
   <span class="md-ellipsis">
-    FAQ
+    
+  
+  FAQ
+
+    
   </span>
+  
   
 
       </a>
@@ -727,6 +821,7 @@ access to the APIs inside kcp.
       
         
       
+    
     
     
       
@@ -743,14 +838,19 @@ access to the APIs inside kcp.
         <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
         
           
-          
           <div class="md-nav__link md-nav__container">
             <a href="../../../" class="md-nav__link ">
               
   
+  
   <span class="md-ellipsis">
-    Reference
+    
+  
+  Reference
+
+    
   </span>
+  
   
 
             </a>
@@ -762,17 +862,21 @@ access to the APIs inside kcp.
             
           </div>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_6">
-            <span class="md-nav__icon md-icon"></span>
-            Reference
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_6">
+              <span class="md-nav__icon md-icon"></span>
               
-            
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+              
+                
+                  
   
   
     
@@ -784,6 +888,7 @@ access to the APIs inside kcp.
       
         
       
+    
     
     
       
@@ -800,23 +905,33 @@ access to the APIs inside kcp.
           <label class="md-nav__link" for="__nav_6_2" id="__nav_6_2_label" tabindex="0">
             
   
+  
   <span class="md-ellipsis">
-    CRD
+    
+  
+  CRD
+
+    
   </span>
+  
   
 
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_2_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_6_2">
-            <span class="md-nav__icon md-icon"></span>
-            CRD
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_2_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_6_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  CRD
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+                  
   
   
     
@@ -828,6 +943,7 @@ access to the APIs inside kcp.
       
         
       
+    
     
     
       
@@ -844,23 +960,33 @@ access to the APIs inside kcp.
           <label class="md-nav__link" for="__nav_6_2_1" id="__nav_6_2_1_label" tabindex="0">
             
   
+  
   <span class="md-ellipsis">
-    syncagent.kcp.io
+    
+  
+  syncagent.kcp.io
+
+    
   </span>
+  
   
 
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_6_2_1_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_6_2_1">
-            <span class="md-nav__icon md-icon"></span>
-            syncagent.kcp.io
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
+        
+          <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_6_2_1_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_6_2_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  syncagent.kcp.io
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+                  
   
   
     
@@ -869,48 +995,63 @@ access to the APIs inside kcp.
   
     <li class="md-nav__item md-nav__item--active">
       
-      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
       
       
       
         <label class="md-nav__link md-nav__link--active" for="__toc">
           
   
+  
   <span class="md-ellipsis">
-    PublishedResource
+    
+  
+  PublishedResource
+
+    
   </span>
+  
   
 
           <span class="md-nav__icon md-icon"></span>
         </label>
       
-      <a href="./" class="md-nav__link md-nav__link--active">
+      <a href="././" class="md-nav__link md-nav__link--active">
         
   
+  
   <span class="md-ellipsis">
-    PublishedResource
+    
+  
+  PublishedResource
+
+    
   </span>
+  
   
 
       </a>
       
         
 
-<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
   
   
   
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
-      Table of contents
+      On this page
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
   <a href="#publishedresource-crd-schema-reference-group-syncagentkcpio" class="md-nav__link">
     <span class="md-ellipsis">
-      PublishedResource CRD schema reference (group syncagent.kcp.io)
+      <span class="md-typeset">
+        PublishedResource CRD schema reference (group syncagent.kcp.io)
+      </span>
     </span>
   </a>
   
@@ -923,26 +1064,29 @@ access to the APIs inside kcp.
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
@@ -961,6 +1105,7 @@ access to the APIs inside kcp.
       
         
       
+    
     
     
       
@@ -979,23 +1124,33 @@ access to the APIs inside kcp.
           <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
             
   
+  
   <span class="md-ellipsis">
-    Contributing
+    
+  
+  Contributing
+
+    
   </span>
+  
   
 
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_7">
-            <span class="md-nav__icon md-icon"></span>
-            Contributing
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Contributing
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
               
                 
+                  
   
   
   
@@ -1004,19 +1159,25 @@ access to the APIs inside kcp.
       <a href="../../../../contributing/metadata/" class="md-nav__link">
         
   
+  
   <span class="md-ellipsis">
-    Metadata
+    
+  
+  Metadata
+
+    
   </span>
+  
   
 
       </a>
     </li>
   
 
-              
-            
+                
               
                 
+                  
   
   
   
@@ -1025,19 +1186,26 @@ access to the APIs inside kcp.
       <a href="../../../../contributing/releasing/" class="md-nav__link">
         
   
+  
   <span class="md-ellipsis">
-    Release Process
+    
+  
+  Release Process
+
+    
   </span>
+  
   
 
       </a>
     </li>
   
 
+                
               
-            
-          </ul>
-        </nav>
+            </ul>
+          </nav>
+        
       
     </li>
   
@@ -1053,24 +1221,38 @@ access to the APIs inside kcp.
               
               <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
                 <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
                   <div class="md-sidebar__inner">
                     
 
-<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
   
   
   
   
     <label class="md-nav__title" for="__toc">
       <span class="md-nav__icon md-icon"></span>
-      Table of contents
+      On this page
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
   <a href="#publishedresource-crd-schema-reference-group-syncagentkcpio" class="md-nav__link">
     <span class="md-ellipsis">
-      PublishedResource CRD schema reference (group syncagent.kcp.io)
+      <span class="md-typeset">
+        PublishedResource CRD schema reference (group syncagent.kcp.io)
+      </span>
     </span>
   </a>
   
@@ -1086,6 +1268,7 @@ access to the APIs inside kcp.
           
           
             <div class="md-content" data-md-component="content">
+              
               <article class="md-content__inner md-typeset">
                 
                   
@@ -1094,15 +1277,10 @@ access to the APIs inside kcp.
   
 
 
-  <h1>PublishedResource</h1>
+  <h1 id="__skip">PublishedResource</h1>
 
 <h2 id="publishedresource-crd-schema-reference-group-syncagentkcpio">PublishedResource CRD schema reference (group syncagent.kcp.io)</h2>
-<div class="lead">PublishedResource describes how an API type (usually defined by a CRD)
-on the service cluster should be exposed in kcp workspaces. Besides
-controlling how namespaced and cluster-wide resources should be mapped,
-the GVK can also be transformed to provide a uniform, implementation-independent
-access to the APIs inside kcp.
-</div>
+<div class="lead">{{ page.meta.description }}</div>
 
 <dl class="crd-meta">
 <dt class="fullname">Full name:</dt>
@@ -1138,11 +1316,11 @@ access to the APIs inside kcp.
 </div>
 
 <div class="property-description">
-<p>APIVersion defines the versioned schema of this representation of an object.
+{% raw %}<p>APIVersion defines the versioned schema of this representation of an object.
 Servers should convert recognized schemas to the latest internal value, and
 may reject unrecognized values.
 More info: <a href="https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources">https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources</a></p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -1159,12 +1337,12 @@ More info: <a href="https://git.k8s.io/community/contributors/devel/sig-architec
 </div>
 
 <div class="property-description">
-<p>Kind is a string value representing the REST resource this object represents.
+{% raw %}<p>Kind is a string value representing the REST resource this object represents.
 Servers may infer this from the endpoint the client submits requests to.
 Cannot be updated.
 In CamelCase.
 More info: <a href="https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds">https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds</a></p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -1194,9 +1372,9 @@ More info: <a href="https://git.k8s.io/community/contributors/devel/sig-architec
 </div>
 
 <div class="property-description">
-<p>PublishedResourceSpec describes the desired resource publication from a service
+{% raw %}<p>PublishedResourceSpec describes the desired resource publication from a service
 cluster to kcp.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -1213,12 +1391,12 @@ cluster to kcp.</p>
 </div>
 
 <div class="property-description">
-<p>EnableWorkspacePaths toggles whether the Sync Agent will not just store the kcp
+{% raw %}<p>EnableWorkspacePaths toggles whether the Sync Agent will not just store the kcp
 cluster name as a label on each locally synced object, but also the full workspace
 path. This is optional because it requires additional requests to kcp and
 should only be used if the workspace path is of interest on the
 service cluster side.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -1235,9 +1413,9 @@ service cluster side.</p>
 </div>
 
 <div class="property-description">
-<p>If specified, the filter will be applied to the resources in a workspace
+{% raw %}<p>If specified, the filter will be applied to the resources in a workspace
 and allow restricting which of them will be handled by the Sync Agent.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -1254,8 +1432,8 @@ and allow restricting which of them will be handled by the Sync Agent.</p>
 </div>
 
 <div class="property-description">
-<p>When given, the namespace filter will be applied to a resource&rsquo;s namespace.</p>
-
+{% raw %}<p>When given, the namespace filter will be applied to a resource&rsquo;s namespace.</p>
+{% endraw %}
 </div>
 
 </div>
@@ -1272,8 +1450,8 @@ and allow restricting which of them will be handled by the Sync Agent.</p>
 </div>
 
 <div class="property-description">
-<p>matchExpressions is a list of label selector requirements. The requirements are ANDed.</p>
-
+{% raw %}<p>matchExpressions is a list of label selector requirements. The requirements are ANDed.</p>
+{% endraw %}
 </div>
 
 </div>
@@ -1290,9 +1468,9 @@ and allow restricting which of them will be handled by the Sync Agent.</p>
 </div>
 
 <div class="property-description">
-<p>A label selector requirement is a selector that contains values, a key, and an operator that
+{% raw %}<p>A label selector requirement is a selector that contains values, a key, and an operator that
 relates the key and values.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -1309,8 +1487,8 @@ relates the key and values.</p>
 </div>
 
 <div class="property-description">
-<p>key is the label key that the selector applies to.</p>
-
+{% raw %}<p>key is the label key that the selector applies to.</p>
+{% endraw %}
 </div>
 
 </div>
@@ -1327,9 +1505,9 @@ relates the key and values.</p>
 </div>
 
 <div class="property-description">
-<p>operator represents a key&rsquo;s relationship to a set of values.
+{% raw %}<p>operator represents a key&rsquo;s relationship to a set of values.
 Valid operators are In, NotIn, Exists and DoesNotExist.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -1346,11 +1524,11 @@ Valid operators are In, NotIn, Exists and DoesNotExist.</p>
 </div>
 
 <div class="property-description">
-<p>values is an array of string values. If the operator is In or NotIn,
+{% raw %}<p>values is an array of string values. If the operator is In or NotIn,
 the values array must be non-empty. If the operator is Exists or DoesNotExist,
 the values array must be empty. This array is replaced during a strategic
 merge patch.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -1380,10 +1558,10 @@ merge patch.</p>
 </div>
 
 <div class="property-description">
-<p>matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+{% raw %}<p>matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
 map is equivalent to an element of matchExpressions, whose key field is &ldquo;key&rdquo;, the
 operator is &ldquo;In&rdquo;, and the values array contains only &ldquo;value&rdquo;. The requirements are ANDed.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -1400,8 +1578,8 @@ operator is &ldquo;In&rdquo;, and the values array contains only &ldquo;value&rd
 </div>
 
 <div class="property-description">
-<p>When given, the resource filter will be applied to a resource itself.</p>
-
+{% raw %}<p>When given, the resource filter will be applied to a resource itself.</p>
+{% endraw %}
 </div>
 
 </div>
@@ -1418,8 +1596,8 @@ operator is &ldquo;In&rdquo;, and the values array contains only &ldquo;value&rd
 </div>
 
 <div class="property-description">
-<p>matchExpressions is a list of label selector requirements. The requirements are ANDed.</p>
-
+{% raw %}<p>matchExpressions is a list of label selector requirements. The requirements are ANDed.</p>
+{% endraw %}
 </div>
 
 </div>
@@ -1436,9 +1614,9 @@ operator is &ldquo;In&rdquo;, and the values array contains only &ldquo;value&rd
 </div>
 
 <div class="property-description">
-<p>A label selector requirement is a selector that contains values, a key, and an operator that
+{% raw %}<p>A label selector requirement is a selector that contains values, a key, and an operator that
 relates the key and values.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -1455,8 +1633,8 @@ relates the key and values.</p>
 </div>
 
 <div class="property-description">
-<p>key is the label key that the selector applies to.</p>
-
+{% raw %}<p>key is the label key that the selector applies to.</p>
+{% endraw %}
 </div>
 
 </div>
@@ -1473,9 +1651,9 @@ relates the key and values.</p>
 </div>
 
 <div class="property-description">
-<p>operator represents a key&rsquo;s relationship to a set of values.
+{% raw %}<p>operator represents a key&rsquo;s relationship to a set of values.
 Valid operators are In, NotIn, Exists and DoesNotExist.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -1492,11 +1670,11 @@ Valid operators are In, NotIn, Exists and DoesNotExist.</p>
 </div>
 
 <div class="property-description">
-<p>values is an array of string values. If the operator is In or NotIn,
+{% raw %}<p>values is an array of string values. If the operator is In or NotIn,
 the values array must be non-empty. If the operator is Exists or DoesNotExist,
 the values array must be empty. This array is replaced during a strategic
 merge patch.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -1526,10 +1704,10 @@ merge patch.</p>
 </div>
 
 <div class="property-description">
-<p>matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+{% raw %}<p>matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
 map is equivalent to an element of matchExpressions, whose key field is &ldquo;key&rdquo;, the
 operator is &ldquo;In&rdquo;, and the values array contains only &ldquo;value&rdquo;. The requirements are ANDed.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -1546,9 +1724,9 @@ operator is &ldquo;In&rdquo;, and the values array contains only &ldquo;value&rd
 </div>
 
 <div class="property-description">
-<p>Mutation allows to configure &ldquo;rewrite rules&rdquo; to modify the objects in both
+{% raw %}<p>Mutation allows to configure &ldquo;rewrite rules&rdquo; to modify the objects in both
 directions during the synchronization.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -1682,9 +1860,9 @@ directions during the synchronization.</p>
 </div>
 
 <div class="property-description">
-<p>Pattern can be left empty to simply replace the entire value with the
+{% raw %}<p>Pattern can be left empty to simply replace the entire value with the
 replacement.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -1870,9 +2048,9 @@ replacement.</p>
 </div>
 
 <div class="property-description">
-<p>Pattern can be left empty to simply replace the entire value with the
+{% raw %}<p>Pattern can be left empty to simply replace the entire value with the
 replacement.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -1941,13 +2119,13 @@ replacement.</p>
 </div>
 
 <div class="property-description">
-<p>Naming can be used to control how the namespace and names for local objects
+{% raw %}<p>Naming can be used to control how the namespace and names for local objects
 are formed. If not specified, the Sync Agent will use defensive defaults to
 prevent naming collisions in the service cluster.
 When configuring this, great care must be taken to not allow for naming
 collisions to happen; keep in mind that the same name/namespace can exists in
 many different kcp workspaces.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -1964,7 +2142,7 @@ many different kcp workspaces.</p>
 </div>
 
 <div class="property-description">
-<p>The name field allows to control the name the local objects created by the Sync Agent.
+{% raw %}<p>The name field allows to control the name the local objects created by the Sync Agent.
 If left empty, the default value is:</p>
 
 <p>&rdquo;{{ .Object.metadata.namespace | sha3short }}-{{ .Object.metadata.name | sha3short }}&rdquo;</p>
@@ -1990,7 +2168,7 @@ placeholders:</p>
 
 <p>Authors are advised to use Go templates instead, as the custom variable syntax is deprecated
 and will be removed from a future release of the Sync Agent.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2007,7 +2185,7 @@ and will be removed from a future release of the Sync Agent.</p>
 </div>
 
 <div class="property-description">
-<p>For namespaced resources, the this field allows to control where the local objects will
+{% raw %}<p>For namespaced resources, the this field allows to control where the local objects will
 be created. If left empty, &ldquo;{{ .ClusterName }}&rdquo; is assumed.</p>
 
 <p>This value is a Go template, see the documentation for the available variables and functions.</p>
@@ -2028,7 +2206,7 @@ placeholders:</p>
 
 <p>Authors are advised to use Go templates instead, as the custom variable syntax is deprecated
 and will be removed from a future release of the Sync Agent.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2045,13 +2223,13 @@ and will be removed from a future release of the Sync Agent.</p>
 </div>
 
 <div class="property-description">
-<p>Projection is used to change the GVK of a published resource within kcp.
+{% raw %}<p>Projection is used to change the GVK of a published resource within kcp.
 This can be used to hide implementation details and provide a customized API
 experience to the user.
 All fields in the projection are optional. If a field is set, it will overwrite
 that field in the GVK. The namespaced field can be set to turn a cluster-wide
 resource namespaced or vice-versa.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2068,9 +2246,9 @@ resource namespaced or vice-versa.</p>
 </div>
 
 <div class="property-description">
-<p>Categories can be used to overwrite the original categories a resource was in. Set
+{% raw %}<p>Categories can be used to overwrite the original categories a resource was in. Set
 this to an empty list to remove all categories.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2100,8 +2278,8 @@ this to an empty list to remove all categories.</p>
 </div>
 
 <div class="property-description">
-<p>The API group, for example &ldquo;myservice.example.com&rdquo;. Leave empty to not modify the API group.</p>
-
+{% raw %}<p>The API group, for example &ldquo;myservice.example.com&rdquo;. Leave empty to not modify the API group.</p>
+{% endraw %}
 </div>
 
 </div>
@@ -2118,12 +2296,12 @@ this to an empty list to remove all categories.</p>
 </div>
 
 <div class="property-description">
-<p>The resource Kind, for example &ldquo;Database&rdquo;. Setting this field will also overwrite
+{% raw %}<p>The resource Kind, for example &ldquo;Database&rdquo;. Setting this field will also overwrite
 the singular name by lowercasing the resource kind. In addition, if this is set,
 the plural name will also be updated by taking the lowercased kind name and appending
 an &ldquo;s&rdquo;. If this would yield an undesirable name, use the plural field to explicitly
 give the plural name.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2140,9 +2318,9 @@ give the plural name.</p>
 </div>
 
 <div class="property-description">
-<p>When overwriting the Kind, it can be necessary to also override the plural name in
+{% raw %}<p>When overwriting the Kind, it can be necessary to also override the plural name in
 case of more complex pluralization rules.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2159,8 +2337,8 @@ case of more complex pluralization rules.</p>
 </div>
 
 <div class="property-description">
-<p>Whether or not the resource is namespaced.</p>
-
+{% raw %}<p>Whether or not the resource is namespaced.</p>
+{% endraw %}
 </div>
 
 </div>
@@ -2177,10 +2355,10 @@ case of more complex pluralization rules.</p>
 </div>
 
 <div class="property-description">
-<p>ShortNames can be used to overwrite the original short names for a resource, usually
+{% raw %}<p>ShortNames can be used to overwrite the original short names for a resource, usually
 when the Kind is remapped, new short names are also in order. Set this to an empty
 list to remove all short names.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2210,12 +2388,12 @@ list to remove all short names.</p>
 </div>
 
 <div class="property-description">
-<p>The API version, for example &ldquo;v1beta1&rdquo;. Leave empty to not modify the version.</p>
+{% raw %}<p>The API version, for example &ldquo;v1beta1&rdquo;. Leave empty to not modify the version.</p>
 
 <p>This field must not be set when multiple versions have been selected.</p>
 
 <p>Deprecated: Use .versions instead.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2232,9 +2410,9 @@ list to remove all short names.</p>
 </div>
 
 <div class="property-description">
-<p>Versions allows to map API versions onto new values in kcp. Leave empty to not modify the
+{% raw %}<p>Versions allows to map API versions onto new values in kcp. Leave empty to not modify the
 versions.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2251,10 +2429,10 @@ versions.</p>
 </div>
 
 <div class="property-description">
-<p>Related configures additional resources that semantically belong to the synced
+{% raw %}<p>Related configures additional resources that semantically belong to the synced
 resource, like a Secret containing generated credentials. Related objects are
 synced along the main resource.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2271,12 +2449,12 @@ synced along the main resource.</p>
 </div>
 
 <div class="property-description">
-<p>RelatedResourceSpec describes a single related resource, which might point to
+{% raw %}<p>RelatedResourceSpec describes a single related resource, which might point to
 any number of actual Kubernetes objects.</p>
 
 <p>(in the following rule, group is optional becaue core/v1 is represented by group=&ldquo;&rdquo;)
 group is included here because when an identityHash is used, core/v1 cannot possible be targetted</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2293,14 +2471,14 @@ group is included here because when an identityHash is used, core/v1 cannot poss
 </div>
 
 <div class="property-description">
-<p>Cleanup can be set to true to make the syncagent delete any copy of this related resource on
+{% raw %}<p>Cleanup can be set to true to make the syncagent delete any copy of this related resource on
 the destination side (i.e. the original related object will not be touched, regardless of this
 option). Leaving this disabled, the syncagent will only create copies of the related objects,
 but never delete them itself.</p>
 
 <p>Deprecated: use CleanupPolicy instead. When CleanupPolicy is empty, cleanup:true is treated
 as OnPrimaryDeletion and cleanup:false as Orphan.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2317,7 +2495,7 @@ as OnPrimaryDeletion and cleanup:false as Orphan.</p>
 </div>
 
 <div class="property-description">
-<p>CleanupPolicy controls when the syncagent deletes destination copies of this related
+{% raw %}<p>CleanupPolicy controls when the syncagent deletes destination copies of this related
 resource. The original object on the origin side is never deleted.</p>
 
 <ul>
@@ -2328,7 +2506,7 @@ all copies are deleted when the primary object is deleted.</li>
 </ul>
 
 <p>When left empty, the deprecated Cleanup field is used to derive the effective policy.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2345,9 +2523,9 @@ all copies are deleted when the primary object is deleted.</li>
 </div>
 
 <div class="property-description">
-<p>Group is the API group of the related resource. This should be left blank for resources
+{% raw %}<p>Group is the API group of the related resource. This should be left blank for resources
 in the core API group.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2364,7 +2542,7 @@ in the core API group.</p>
 </div>
 
 <div class="property-description">
-<p>Identifier is a unique name for this related resource. The name must be unique within one
+{% raw %}<p>Identifier is a unique name for this related resource. The name must be unique within one
 PublishedResource and is the key by which consumers (end users) can identify and consume the
 related resource. Common names are &ldquo;connection-details&rdquo; or &ldquo;credentials&rdquo;.</p>
 
@@ -2372,7 +2550,7 @@ related resource. Common names are &ldquo;connection-details&rdquo; or &ldquo;cr
 so it must be a valid label value: a lowercase RFC 1123 label consisting of lowercase
 alphanumeric characters or &lsquo;-&rsquo;, starting and ending with an alphanumeric character, and at
 most 63 characters long.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2389,9 +2567,9 @@ most 63 characters long.</p>
 </div>
 
 <div class="property-description">
-<p>IdentityHash is the identity hash of a kcp APIExport, in case the given Kind is
+{% raw %}<p>IdentityHash is the identity hash of a kcp APIExport, in case the given Kind is
 provided by an APIExport and not Kube-native.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2408,11 +2586,11 @@ provided by an APIExport and not Kube-native.</p>
 </div>
 
 <div class="property-description">
-<p>Kind is the object kind of the related resource (for example &ldquo;Secret&rdquo;).</p>
+{% raw %}<p>Kind is the object kind of the related resource (for example &ldquo;Secret&rdquo;).</p>
 
 <p>Deprecated: Use &ldquo;Resource&rdquo; instead. This field is limited to &ldquo;ConfigMap&rdquo; and &ldquo;Secret&rdquo; and will
 be removed in the future. Kind and Resource cannot be specified at the same time.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2429,9 +2607,9 @@ be removed in the future. Kind and Resource cannot be specified at the same time
 </div>
 
 <div class="property-description">
-<p>Mutation configures optional transformation rules for the related resource.
+{% raw %}<p>Mutation configures optional transformation rules for the related resource.
 Status mutations are only performed when the related resource originates in kcp.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2565,9 +2743,9 @@ Status mutations are only performed when the related resource originates in kcp.
 </div>
 
 <div class="property-description">
-<p>Pattern can be left empty to simply replace the entire value with the
+{% raw %}<p>Pattern can be left empty to simply replace the entire value with the
 replacement.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2753,9 +2931,9 @@ replacement.</p>
 </div>
 
 <div class="property-description">
-<p>Pattern can be left empty to simply replace the entire value with the
+{% raw %}<p>Pattern can be left empty to simply replace the entire value with the
 replacement.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2824,9 +3002,9 @@ replacement.</p>
 </div>
 
 <div class="property-description">
-<p>Object describes how the related resource can be found on the origin side
+{% raw %}<p>Object describes how the related resource can be found on the origin side
 and where it is to supposed to be created on the destination side.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2843,11 +3021,11 @@ and where it is to supposed to be created on the destination side.</p>
 </div>
 
 <div class="property-description">
-<p>Namespace configures in what namespace the related object resides in. If
+{% raw %}<p>Namespace configures in what namespace the related object resides in. If
 not specified, the same namespace as the main object is assumed. If the
 main object is cluster-scoped, this field is required and an error will be
 raised during syncing if the field is not specified.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2864,9 +3042,9 @@ raised during syncing if the field is not specified.</p>
 </div>
 
 <div class="property-description">
-<p>Reference points to a field inside the main object. This reference is
+{% raw %}<p>Reference points to a field inside the main object. This reference is
 evaluated on both source and destination sides to find the related object.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2883,10 +3061,10 @@ evaluated on both source and destination sides to find the related object.</p>
 </div>
 
 <div class="property-description">
-<p>Path is a simplified JSONPath expression like &ldquo;metadata.name&rdquo;. A reference
+{% raw %}<p>Path is a simplified JSONPath expression like &ldquo;metadata.name&rdquo;. A reference
 must always select at least <em>something</em> in the object, even if the value
 is discarded by the regular expression.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2903,9 +3081,9 @@ is discarded by the regular expression.</p>
 </div>
 
 <div class="property-description">
-<p>Regex is a Go regular expression that is optionally applied to the selected
+{% raw %}<p>Regex is a Go regular expression that is optionally applied to the selected
 value from the path.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2922,9 +3100,9 @@ value from the path.</p>
 </div>
 
 <div class="property-description">
-<p>Pattern can be left empty to simply replace the entire value with the
+{% raw %}<p>Pattern can be left empty to simply replace the entire value with the
 replacement.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2941,9 +3119,9 @@ replacement.</p>
 </div>
 
 <div class="property-description">
-<p>Replacement is the string that the matched pattern is replaced with. It
+{% raw %}<p>Replacement is the string that the matched pattern is replaced with. It
 can contain references to groups in the pattern by using \N.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2960,10 +3138,10 @@ can contain references to groups in the pattern by using \N.</p>
 </div>
 
 <div class="property-description">
-<p>Selector is a label selector that is useful if no reference is in the
+{% raw %}<p>Selector is a label selector that is useful if no reference is in the
 main resource (i.e. if the related object links back to its parent, instead
 of the parent pointing to the related object).</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -2980,8 +3158,8 @@ of the parent pointing to the related object).</p>
 </div>
 
 <div class="property-description">
-<p>matchExpressions is a list of label selector requirements. The requirements are ANDed.</p>
-
+{% raw %}<p>matchExpressions is a list of label selector requirements. The requirements are ANDed.</p>
+{% endraw %}
 </div>
 
 </div>
@@ -2998,9 +3176,9 @@ of the parent pointing to the related object).</p>
 </div>
 
 <div class="property-description">
-<p>A label selector requirement is a selector that contains values, a key, and an operator that
+{% raw %}<p>A label selector requirement is a selector that contains values, a key, and an operator that
 relates the key and values.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3017,8 +3195,8 @@ relates the key and values.</p>
 </div>
 
 <div class="property-description">
-<p>key is the label key that the selector applies to.</p>
-
+{% raw %}<p>key is the label key that the selector applies to.</p>
+{% endraw %}
 </div>
 
 </div>
@@ -3035,9 +3213,9 @@ relates the key and values.</p>
 </div>
 
 <div class="property-description">
-<p>operator represents a key&rsquo;s relationship to a set of values.
+{% raw %}<p>operator represents a key&rsquo;s relationship to a set of values.
 Valid operators are In, NotIn, Exists and DoesNotExist.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3054,11 +3232,11 @@ Valid operators are In, NotIn, Exists and DoesNotExist.</p>
 </div>
 
 <div class="property-description">
-<p>values is an array of string values. If the operator is In or NotIn,
+{% raw %}<p>values is an array of string values. If the operator is In or NotIn,
 the values array must be non-empty. If the operator is Exists or DoesNotExist,
 the values array must be empty. This array is replaced during a strategic
 merge patch.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3088,10 +3266,10 @@ merge patch.</p>
 </div>
 
 <div class="property-description">
-<p>matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+{% raw %}<p>matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
 map is equivalent to an element of matchExpressions, whose key field is &ldquo;key&rdquo;, the
 operator is &ldquo;In&rdquo;, and the values array contains only &ldquo;value&rdquo;. The requirements are ANDed.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3121,9 +3299,9 @@ operator is &ldquo;In&rdquo;, and the values array contains only &ldquo;value&rd
 </div>
 
 <div class="property-description">
-<p>Regex is a Go regular expression that is optionally applied to the selected
+{% raw %}<p>Regex is a Go regular expression that is optionally applied to the selected
 value from the path.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3140,9 +3318,9 @@ value from the path.</p>
 </div>
 
 <div class="property-description">
-<p>Pattern can be left empty to simply replace the entire value with the
+{% raw %}<p>Pattern can be left empty to simply replace the entire value with the
 replacement.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3159,9 +3337,9 @@ replacement.</p>
 </div>
 
 <div class="property-description">
-<p>Replacement is the string that the matched pattern is replaced with. It
+{% raw %}<p>Replacement is the string that the matched pattern is replaced with. It
 can contain references to groups in the pattern by using \N.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3178,9 +3356,9 @@ can contain references to groups in the pattern by using \N.</p>
 </div>
 
 <div class="property-description">
-<p>TemplateExpression is a Go templated string that can make use of variables to
+{% raw %}<p>TemplateExpression is a Go templated string that can make use of variables to
 construct the resulting string.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3210,9 +3388,9 @@ construct the resulting string.</p>
 </div>
 
 <div class="property-description">
-<p>Template is a Go templated string that can make use of variables to
+{% raw %}<p>Template is a Go templated string that can make use of variables to
 construct the resulting string.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3242,9 +3420,9 @@ construct the resulting string.</p>
 </div>
 
 <div class="property-description">
-<p>Reference points to a field inside the main object. This reference is
+{% raw %}<p>Reference points to a field inside the main object. This reference is
 evaluated on both source and destination sides to find the related object.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3261,10 +3439,10 @@ evaluated on both source and destination sides to find the related object.</p>
 </div>
 
 <div class="property-description">
-<p>Path is a simplified JSONPath expression like &ldquo;metadata.name&rdquo;. A reference
+{% raw %}<p>Path is a simplified JSONPath expression like &ldquo;metadata.name&rdquo;. A reference
 must always select at least <em>something</em> in the object, even if the value
 is discarded by the regular expression.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3281,9 +3459,9 @@ is discarded by the regular expression.</p>
 </div>
 
 <div class="property-description">
-<p>Regex is a Go regular expression that is optionally applied to the selected
+{% raw %}<p>Regex is a Go regular expression that is optionally applied to the selected
 value from the path.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3300,9 +3478,9 @@ value from the path.</p>
 </div>
 
 <div class="property-description">
-<p>Pattern can be left empty to simply replace the entire value with the
+{% raw %}<p>Pattern can be left empty to simply replace the entire value with the
 replacement.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3319,9 +3497,9 @@ replacement.</p>
 </div>
 
 <div class="property-description">
-<p>Replacement is the string that the matched pattern is replaced with. It
+{% raw %}<p>Replacement is the string that the matched pattern is replaced with. It
 can contain references to groups in the pattern by using \N.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3338,10 +3516,10 @@ can contain references to groups in the pattern by using \N.</p>
 </div>
 
 <div class="property-description">
-<p>Selector is a label selector that is useful if no reference is in the
+{% raw %}<p>Selector is a label selector that is useful if no reference is in the
 main resource (i.e. if the related object links back to its parent, instead
 of the parent pointing to the related object).</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3358,8 +3536,8 @@ of the parent pointing to the related object).</p>
 </div>
 
 <div class="property-description">
-<p>matchExpressions is a list of label selector requirements. The requirements are ANDed.</p>
-
+{% raw %}<p>matchExpressions is a list of label selector requirements. The requirements are ANDed.</p>
+{% endraw %}
 </div>
 
 </div>
@@ -3376,9 +3554,9 @@ of the parent pointing to the related object).</p>
 </div>
 
 <div class="property-description">
-<p>A label selector requirement is a selector that contains values, a key, and an operator that
+{% raw %}<p>A label selector requirement is a selector that contains values, a key, and an operator that
 relates the key and values.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3395,8 +3573,8 @@ relates the key and values.</p>
 </div>
 
 <div class="property-description">
-<p>key is the label key that the selector applies to.</p>
-
+{% raw %}<p>key is the label key that the selector applies to.</p>
+{% endraw %}
 </div>
 
 </div>
@@ -3413,9 +3591,9 @@ relates the key and values.</p>
 </div>
 
 <div class="property-description">
-<p>operator represents a key&rsquo;s relationship to a set of values.
+{% raw %}<p>operator represents a key&rsquo;s relationship to a set of values.
 Valid operators are In, NotIn, Exists and DoesNotExist.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3432,11 +3610,11 @@ Valid operators are In, NotIn, Exists and DoesNotExist.</p>
 </div>
 
 <div class="property-description">
-<p>values is an array of string values. If the operator is In or NotIn,
+{% raw %}<p>values is an array of string values. If the operator is In or NotIn,
 the values array must be non-empty. If the operator is Exists or DoesNotExist,
 the values array must be empty. This array is replaced during a strategic
 merge patch.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3466,10 +3644,10 @@ merge patch.</p>
 </div>
 
 <div class="property-description">
-<p>matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+{% raw %}<p>matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
 map is equivalent to an element of matchExpressions, whose key field is &ldquo;key&rdquo;, the
 operator is &ldquo;In&rdquo;, and the values array contains only &ldquo;value&rdquo;. The requirements are ANDed.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3499,9 +3677,9 @@ operator is &ldquo;In&rdquo;, and the values array contains only &ldquo;value&rd
 </div>
 
 <div class="property-description">
-<p>Regex is a Go regular expression that is optionally applied to the selected
+{% raw %}<p>Regex is a Go regular expression that is optionally applied to the selected
 value from the path.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3518,9 +3696,9 @@ value from the path.</p>
 </div>
 
 <div class="property-description">
-<p>Pattern can be left empty to simply replace the entire value with the
+{% raw %}<p>Pattern can be left empty to simply replace the entire value with the
 replacement.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3537,9 +3715,9 @@ replacement.</p>
 </div>
 
 <div class="property-description">
-<p>Replacement is the string that the matched pattern is replaced with. It
+{% raw %}<p>Replacement is the string that the matched pattern is replaced with. It
 can contain references to groups in the pattern by using \N.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3556,9 +3734,9 @@ can contain references to groups in the pattern by using \N.</p>
 </div>
 
 <div class="property-description">
-<p>TemplateExpression is a Go templated string that can make use of variables to
+{% raw %}<p>TemplateExpression is a Go templated string that can make use of variables to
 construct the resulting string.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3588,9 +3766,9 @@ construct the resulting string.</p>
 </div>
 
 <div class="property-description">
-<p>Template is a Go templated string that can make use of variables to
+{% raw %}<p>Template is a Go templated string that can make use of variables to
 construct the resulting string.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3633,11 +3811,11 @@ construct the resulting string.</p>
 </div>
 
 <div class="property-description">
-<p>Projection is used to change the GVK of a related resource on the opposite side of
+{% raw %}<p>Projection is used to change the GVK of a related resource on the opposite side of
 its origin.
 All fields in the projection are optional. If a field is set, it will overwrite
 that field in the GVK.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3654,8 +3832,8 @@ that field in the GVK.</p>
 </div>
 
 <div class="property-description">
-<p>The API group, for example &ldquo;myservice.example.com&rdquo;. Leave empty to not modify the API group.</p>
-
+{% raw %}<p>The API group, for example &ldquo;myservice.example.com&rdquo;. Leave empty to not modify the API group.</p>
+{% endraw %}
 </div>
 
 </div>
@@ -3672,8 +3850,8 @@ that field in the GVK.</p>
 </div>
 
 <div class="property-description">
-<p>The resource name, for example &ldquo;databases&rdquo;. Leave empty to not modify the resource.</p>
-
+{% raw %}<p>The resource name, for example &ldquo;databases&rdquo;. Leave empty to not modify the resource.</p>
+{% endraw %}
 </div>
 
 </div>
@@ -3690,8 +3868,8 @@ that field in the GVK.</p>
 </div>
 
 <div class="property-description">
-<p>The API version, for example &ldquo;v1beta1&rdquo;. Leave empty to not modify the version.</p>
-
+{% raw %}<p>The API version, for example &ldquo;v1beta1&rdquo;. Leave empty to not modify the version.</p>
+{% endraw %}
 </div>
 
 </div>
@@ -3708,8 +3886,8 @@ that field in the GVK.</p>
 </div>
 
 <div class="property-description">
-<p>Resource is the name of the related resource (for example &ldquo;secrets&rdquo;).</p>
-
+{% raw %}<p>Resource is the name of the related resource (for example &ldquo;secrets&rdquo;).</p>
+{% endraw %}
 </div>
 
 </div>
@@ -3726,7 +3904,7 @@ that field in the GVK.</p>
 </div>
 
 <div class="property-description">
-<p>SyncStatus enables synchronization of the status subresource in the same direction as
+{% raw %}<p>SyncStatus enables synchronization of the status subresource in the same direction as
 the spec (from the origin side to the destination side). When enabled, the agent will
 use the status subresource endpoint to update the destination object&rsquo;s status.
 This requires the related resource to have a status subresource configured in its CRD.</p>
@@ -3738,7 +3916,7 @@ This requires the related resource to have a status subresource configured in it
 
 <p>For origin: service, Watch must also be configured so that changes to the related
 resource&rsquo;s status trigger reconciliation and ensure the informer cache is populated.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3755,9 +3933,9 @@ resource&rsquo;s status trigger reconciliation and ensure the informer cache is 
 </div>
 
 <div class="property-description">
-<p>Version is the API version of the related resource. This can be left blank to automatically
+{% raw %}<p>Version is the API version of the related resource. This can be left blank to automatically
 use the preferred version.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3774,11 +3952,11 @@ use the preferred version.</p>
 </div>
 
 <div class="property-description">
-<p>Watch configures how the agent identifies the owning primary object when a related
+{% raw %}<p>Watch configures how the agent identifies the owning primary object when a related
 resource with origin: kcp changes. When set, the agent sets up a watch on the related
 resource type and uses the configured rule to enqueue the correct primary object.
 Without this field, changes to origin:kcp related resources do not trigger reconciliation.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3795,10 +3973,10 @@ Without this field, changes to origin:kcp related resources do not trigger recon
 </div>
 
 <div class="property-description">
-<p>ByOwner configures the watch handler to inspect the OwnerReferences of the changed
+{% raw %}<p>ByOwner configures the watch handler to inspect the OwnerReferences of the changed
 object. When an OwnerReference with the given Kind is found, the referenced owner
 is enqueued as the primary object.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3815,10 +3993,10 @@ is enqueued as the primary object.</p>
 </div>
 
 <div class="property-description">
-<p>BySelector configures the watch handler to list primary objects matching the given label
+{% raw %}<p>BySelector configures the watch handler to list primary objects matching the given label
 selector. When a related object changes, all primary objects matching this selector
 are enqueued for reconciliation.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3835,8 +4013,8 @@ are enqueued for reconciliation.</p>
 </div>
 
 <div class="property-description">
-<p>matchExpressions is a list of label selector requirements. The requirements are ANDed.</p>
-
+{% raw %}<p>matchExpressions is a list of label selector requirements. The requirements are ANDed.</p>
+{% endraw %}
 </div>
 
 </div>
@@ -3853,9 +4031,9 @@ are enqueued for reconciliation.</p>
 </div>
 
 <div class="property-description">
-<p>A label selector requirement is a selector that contains values, a key, and an operator that
+{% raw %}<p>A label selector requirement is a selector that contains values, a key, and an operator that
 relates the key and values.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3872,8 +4050,8 @@ relates the key and values.</p>
 </div>
 
 <div class="property-description">
-<p>key is the label key that the selector applies to.</p>
-
+{% raw %}<p>key is the label key that the selector applies to.</p>
+{% endraw %}
 </div>
 
 </div>
@@ -3890,9 +4068,9 @@ relates the key and values.</p>
 </div>
 
 <div class="property-description">
-<p>operator represents a key&rsquo;s relationship to a set of values.
+{% raw %}<p>operator represents a key&rsquo;s relationship to a set of values.
 Valid operators are In, NotIn, Exists and DoesNotExist.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3909,11 +4087,11 @@ Valid operators are In, NotIn, Exists and DoesNotExist.</p>
 </div>
 
 <div class="property-description">
-<p>values is an array of string values. If the operator is In or NotIn,
+{% raw %}<p>values is an array of string values. If the operator is In or NotIn,
 the values array must be non-empty. If the operator is Exists or DoesNotExist,
 the values array must be empty. This array is replaced during a strategic
 merge patch.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3943,10 +4121,10 @@ merge patch.</p>
 </div>
 
 <div class="property-description">
-<p>matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+{% raw %}<p>matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
 map is equivalent to an element of matchExpressions, whose key field is &ldquo;key&rdquo;, the
 operator is &ldquo;In&rdquo;, and the values array contains only &ldquo;value&rdquo;. The requirements are ANDed.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3963,9 +4141,9 @@ operator is &ldquo;In&rdquo;, and the values array contains only &ldquo;value&rd
 </div>
 
 <div class="property-description">
-<p>Describes the &ldquo;source&rdquo; Resource that exists on this, the service cluster,
+{% raw %}<p>Describes the &ldquo;source&rdquo; Resource that exists on this, the service cluster,
 that should be exposed in kcp workspaces. All fields have to be specified.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -3982,8 +4160,8 @@ that should be exposed in kcp workspaces. All fields have to be specified.</p>
 </div>
 
 <div class="property-description">
-<p>The API group of a resource, for example &ldquo;storage.initroid.com&rdquo;.</p>
-
+{% raw %}<p>The API group of a resource, for example &ldquo;storage.initroid.com&rdquo;.</p>
+{% endraw %}
 </div>
 
 </div>
@@ -4000,8 +4178,8 @@ that should be exposed in kcp workspaces. All fields have to be specified.</p>
 </div>
 
 <div class="property-description">
-<p>The resource Kind, for example &ldquo;Database&rdquo;.</p>
-
+{% raw %}<p>The resource Kind, for example &ldquo;Database&rdquo;.</p>
+{% endraw %}
 </div>
 
 </div>
@@ -4018,12 +4196,12 @@ that should be exposed in kcp workspaces. All fields have to be specified.</p>
 </div>
 
 <div class="property-description">
-<p>The API version, for example &ldquo;v1beta1&rdquo;. Setting this field will only publish
+{% raw %}<p>The API version, for example &ldquo;v1beta1&rdquo;. Setting this field will only publish
 the given version, otherwise all versions for the group/kind will be
 published.</p>
 
 <p>Deprecated: Use .versions instead.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -4040,9 +4218,9 @@ published.</p>
 </div>
 
 <div class="property-description">
-<p>Versions allows to select a subset of versions to publish. Leave empty
+{% raw %}<p>Versions allows to select a subset of versions to publish. Leave empty
 to publish all available versions.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -4072,8 +4250,8 @@ to publish all available versions.</p>
 </div>
 
 <div class="property-description">
-<p>Synchronization allows to configure how the syncagent processes this resource.</p>
-
+{% raw %}<p>Synchronization allows to configure how the syncagent processes this resource.</p>
+{% endraw %}
 </div>
 
 </div>
@@ -4090,14 +4268,14 @@ to publish all available versions.</p>
 </div>
 
 <div class="property-description">
-<p>Enabled can be used to toggle the synchronization as a whole. When set to
+{% raw %}<p>Enabled can be used to toggle the synchronization as a whole. When set to
 false, the syncagent will only copy the CRD and include it in the APIExport,
 but not will attempt to synchronize objects of this resource from the kcp
 workspaces to the provider.
 Synchronization must be disabled for resources that are used as related
 resources for other PublishedResources. Otherwise the syncagent would
 potentially loop and never finish processing an object.</p>
-
+{% endraw %}
 </div>
 
 </div>
@@ -4114,8 +4292,8 @@ potentially loop and never finish processing an object.</p>
 </div>
 
 <div class="property-description">
-<p>Status contains reconciliation information for the published resource.</p>
-
+{% raw %}<p>Status contains reconciliation information for the published resource.</p>
+{% endraw %}
 </div>
 
 </div>
@@ -4145,6 +4323,8 @@ potentially loop and never finish processing an object.</p>
 
 
 
+
+
   
   
 
@@ -4163,7 +4343,7 @@ potentially loop and never finish processing an object.</p>
         
           <button type="button" class="md-top md-icon" data-md-component="top" hidden>
   
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12Z"/></svg>
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
   Back to top
 </button>
         
@@ -4177,13 +4357,14 @@ potentially loop and never finish processing an object.</p>
   
   
     Made with
-    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
-      Material for MkDocs
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
     </a>
   
 </div>
       
-        <div class="md-social">
+        
+<div class="md-social">
   
     
     
@@ -4193,7 +4374,7 @@ potentially loop and never finish processing an object.</p>
       
     
     <a href="https://github.com/kcp-dev/kcp" target="_blank" rel="noopener" title="github.com" class="md-social__link">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.5.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2023 Fonticons, Inc.--><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg>
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5v52c0 15 12.5 23.5 27.5 17.5C441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5v-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21"/></svg>
     </a>
   
     
@@ -4204,7 +4385,7 @@ potentially loop and never finish processing an object.</p>
       
     
     <a href="https://kubernetes.slack.com/archives/C021U8WSAFK" target="_blank" rel="noopener" title="kubernetes.slack.com" class="md-social__link">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.5.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2023 Fonticons, Inc.--><path d="M94.12 315.1c0 25.9-21.16 47.06-47.06 47.06S0 341 0 315.1c0-25.9 21.16-47.06 47.06-47.06h47.06v47.06zm23.72 0c0-25.9 21.16-47.06 47.06-47.06s47.06 21.16 47.06 47.06v117.84c0 25.9-21.16 47.06-47.06 47.06s-47.06-21.16-47.06-47.06V315.1zm47.06-188.98c-25.9 0-47.06-21.16-47.06-47.06S139 32 164.9 32s47.06 21.16 47.06 47.06v47.06H164.9zm0 23.72c25.9 0 47.06 21.16 47.06 47.06s-21.16 47.06-47.06 47.06H47.06C21.16 243.96 0 222.8 0 196.9s21.16-47.06 47.06-47.06H164.9zm188.98 47.06c0-25.9 21.16-47.06 47.06-47.06 25.9 0 47.06 21.16 47.06 47.06s-21.16 47.06-47.06 47.06h-47.06V196.9zm-23.72 0c0 25.9-21.16 47.06-47.06 47.06-25.9 0-47.06-21.16-47.06-47.06V79.06c0-25.9 21.16-47.06 47.06-47.06 25.9 0 47.06 21.16 47.06 47.06V196.9zM283.1 385.88c25.9 0 47.06 21.16 47.06 47.06 0 25.9-21.16 47.06-47.06 47.06-25.9 0-47.06-21.16-47.06-47.06v-47.06h47.06zm0-23.72c-25.9 0-47.06-21.16-47.06-47.06 0-25.9 21.16-47.06 47.06-47.06h117.84c25.9 0 47.06 21.16 47.06 47.06 0 25.9-21.16 47.06-47.06 47.06H283.1z"/></svg>
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M94.1 315.1c0 25.9-21.2 47.1-47.1 47.1S0 341 0 315.1 21.2 268 47.1 268h47.1v47.1zm23.7 0c0-25.9 21.2-47.1 47.1-47.1s47.1 21.2 47.1 47.1v117.8c0 25.9-21.2 47.1-47.1 47.1s-47.1-21.2-47.1-47.1zm47.1-189c-25.9 0-47.1-21.2-47.1-47.1s21.2-47 47.1-47S212 53.2 212 79.1v47.1h-47.1zm0 23.7c25.9 0 47.1 21.2 47.1 47.1S190.8 244 164.9 244H47.1C21.2 244 0 222.8 0 196.9s21.2-47.1 47.1-47.1zm189 47.1c0-25.9 21.2-47.1 47.1-47.1s47 21.2 47 47.1-21.2 47.1-47.1 47.1h-47.1v-47.1zm-23.7 0c0 25.9-21.2 47.1-47.1 47.1S236 222.8 236 196.9V79.1c0-25.9 21.2-47.1 47.1-47.1s47.1 21.2 47.1 47.1zm-47.1 189c25.9 0 47.1 21.2 47.1 47.1s-21.2 47-47.1 47-47.1-21.2-47.1-47.1v-47.1h47.1zm0-23.7c-25.9 0-47.1-21.2-47.1-47.1s21.2-47.1 47.1-47.1h117.8c25.9 0 47.1 21.2 47.1 47.1s-21.2 47.1-47.1 47.1z"/></svg>
     </a>
   
 </div>
@@ -4214,15 +4395,22 @@ potentially loop and never finish processing an object.</p>
 </footer>
       
     </div>
-    <div class="md-dialog" data-md-component="dialog">
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
       <div class="md-dialog__inner md-typeset"></div>
     </div>
     
     
-    <script id="__config" type="application/json">{"base": "../../../..", "features": ["navigation.indexes", "navigation.tabs", "navigation.expand", "navigation.top", "content.code.copy", "content.code.annotate"], "search": "../../../../assets/javascripts/workers/search.b8dbb3d2.min.js", "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../../../..","features":["navigation.indexes","navigation.tabs","navigation.expand","navigation.top","content.code.copy","content.code.annotate"],"redirect":null,"search":"../../../../assets/javascripts/workers/search.7d14d953.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"provider":"mike"}}</script>
     
     
-      <script src="../../../../assets/javascripts/bundle.1e8ae164.min.js"></script>
+      <script src="../../../../assets/javascripts/bundle.67a597eb.min.js"></script>
       
     
   </body>
