@@ -20,6 +20,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -34,6 +35,13 @@ import (
 // errSecretNamespace is returned for a Secret read outside of --secret-namespaces.
 var errSecretNamespace = errors.New("namespace is not in --secret-namespaces")
 
+// errSecretKindAlias is returned for a Secret request that does not use the kind Secret, for
+// example the lowercase alias "secret" that discovery also maps to Secrets. The cache and its
+// namespace restriction are keyed by the canonical kind, so such a request could leave the scope.
+var errSecretKindAlias = errors.New("a Secret request must use the kind Secret when --secret-namespaces is set")
+
+var secretsResource = corev1.SchemeGroupVersion.WithResource("secrets").GroupResource()
+
 // secretScope limits Secret reads on the service cluster to a set of namespaces. With
 // --secret-namespaces, the Agent may only have namespace-scoped RBAC for Secrets, so every
 // Secret read must stay inside these namespaces: cluster-wide requests would be forbidden, and
@@ -41,15 +49,48 @@ var errSecretNamespace = errors.New("namespace is not in --secret-namespaces")
 type secretScope struct {
 	namespaces sets.Set[string]
 	scheme     *runtime.Scheme
+	mapper     meta.RESTMapper
 }
 
-func (s *secretScope) isSecret(obj runtime.Object) bool {
+// isSecret reports whether obj is a Secret or a list of Secrets. Like the client, it removes the
+// List suffix of a list kind.
+func (s *secretScope) isSecret(obj runtime.Object) (bool, error) {
 	gvk, err := apiutil.GVKForObject(obj, s.scheme)
 	if err != nil {
-		return false
+		return false, err
 	}
 
-	return gvk.Group == "" && gvk.Version == "v1" && (gvk.Kind == "Secret" || gvk.Kind == "SecretList")
+	if meta.IsListType(obj) {
+		gvk.Kind = strings.TrimSuffix(gvk.Kind, "List")
+	}
+
+	return s.isSecretKind(gvk)
+}
+
+// isSecretKind resolves the kind with the RESTMapper of the client, so every kind that the client
+// sends to the Secrets resource is found. Only the kind Secret is accepted for Secrets; another
+// spelling returns errSecretKindAlias. A kind that cannot be mapped returns the mapping error,
+// which the client would also return.
+func (s *secretScope) isSecretKind(gvk schema.GroupVersionKind) (bool, error) {
+	if gvk.Group != "" {
+		// the RESTMapper keeps the group, so only the core group has Secrets
+		return false, nil
+	}
+
+	if gvk.Version == "v1" && gvk.Kind == "Secret" {
+		return true, nil
+	}
+
+	mapping, err := s.mapper.RESTMapping(gvk.GroupKind(), gvk.Version)
+	if err != nil {
+		return false, err
+	}
+
+	if mapping.Resource.GroupResource() == secretsResource {
+		return false, fmt.Errorf("kind %q: %w", gvk.Kind, errSecretKindAlias)
+	}
+
+	return false, nil
 }
 
 func (s *secretScope) check(namespace string) error {
@@ -82,7 +123,12 @@ type secretScopedClient struct {
 }
 
 func (c *secretScopedClient) Get(ctx context.Context, key ctrlruntimeclient.ObjectKey, obj ctrlruntimeclient.Object, opts ...ctrlruntimeclient.GetOption) error {
-	if !c.scope.isSecret(obj) {
+	isSecret, err := c.scope.isSecret(obj)
+	if err != nil {
+		return err
+	}
+
+	if !isSecret {
 		return c.Client.Get(ctx, key, obj, opts...)
 	}
 
@@ -96,7 +142,12 @@ func (c *secretScopedClient) Get(ctx context.Context, key ctrlruntimeclient.Obje
 // List of Secrets without a namespace returns the Secrets of all --secret-namespaces, because the
 // cache holds only these.
 func (c *secretScopedClient) List(ctx context.Context, list ctrlruntimeclient.ObjectList, opts ...ctrlruntimeclient.ListOption) error {
-	if !c.scope.isSecret(list) {
+	isSecret, err := c.scope.isSecret(list)
+	if err != nil {
+		return err
+	}
+
+	if !isSecret {
 		return c.Client.List(ctx, list, opts...)
 	}
 
@@ -110,7 +161,12 @@ func (c *secretScopedClient) List(ctx context.Context, list ctrlruntimeclient.Ob
 }
 
 func (c *secretScopedClient) checkWrite(obj ctrlruntimeclient.Object) error {
-	if c.scope.isSecret(obj) {
+	isSecret, err := c.scope.isSecret(obj)
+	if err != nil {
+		return err
+	}
+
+	if isSecret {
 		return c.scope.check(obj.GetNamespace())
 	}
 
@@ -150,7 +206,12 @@ func (c *secretScopedClient) Delete(ctx context.Context, obj ctrlruntimeclient.O
 }
 
 func (c *secretScopedClient) DeleteAllOf(ctx context.Context, obj ctrlruntimeclient.Object, opts ...ctrlruntimeclient.DeleteAllOfOption) error {
-	if c.scope.isSecret(obj) {
+	isSecret, err := c.scope.isSecret(obj)
+	if err != nil {
+		return err
+	}
+
+	if isSecret {
 		deleteOpts := &ctrlruntimeclient.DeleteAllOfOptions{}
 		deleteOpts.ApplyOptions(opts)
 
@@ -165,21 +226,38 @@ func (c *secretScopedClient) DeleteAllOf(ctx context.Context, obj ctrlruntimecli
 // Apply checks server-side apply configurations like the other writes. The Agent applies
 // unstructured objects; typed apply configurations are checked through their kind and namespace.
 func (c *secretScopedClient) Apply(ctx context.Context, obj runtime.ApplyConfiguration, opts ...ctrlruntimeclient.ApplyOption) error {
-	if isSecret, namespace := secretApplyTarget(obj); isSecret {
-		if err := c.scope.check(namespace); err != nil {
-			return err
-		}
+	if err := c.scope.checkApply(obj); err != nil {
+		return err
 	}
 
 	return c.Client.Apply(ctx, obj, opts...)
 }
 
-func secretApplyTarget(obj runtime.ApplyConfiguration) (isSecret bool, namespace string) {
-	isCoreSecret := func(apiVersion, kind string) bool {
-		gv, err := schema.ParseGroupVersion(apiVersion)
-		return err == nil && gv == corev1.SchemeGroupVersion && kind == "Secret"
+// checkApply checks the namespace of an apply configuration for Secrets.
+func (s *secretScope) checkApply(obj runtime.ApplyConfiguration) error {
+	apiVersion, kind, namespace, ok := applyTarget(obj)
+	if !ok {
+		return nil
 	}
 
+	gv, err := schema.ParseGroupVersion(apiVersion)
+	if err != nil {
+		return err
+	}
+
+	isSecret, err := s.isSecretKind(gv.WithKind(kind))
+	if err != nil {
+		return err
+	}
+
+	if isSecret {
+		return s.check(namespace)
+	}
+
+	return nil
+}
+
+func applyTarget(obj runtime.ApplyConfiguration) (apiVersion, kind, namespace string, ok bool) {
 	switch ac := obj.(type) {
 	case interface {
 		GetAPIVersion() string
@@ -187,7 +265,7 @@ func secretApplyTarget(obj runtime.ApplyConfiguration) (isSecret bool, namespace
 		GetNamespace() string
 	}:
 		// an unstructured object, as returned by client.ApplyConfigurationFromUnstructured
-		return isCoreSecret(ac.GetAPIVersion(), ac.GetKind()), ac.GetNamespace()
+		return ac.GetAPIVersion(), ac.GetKind(), ac.GetNamespace(), true
 	case interface {
 		GetAPIVersion() *string
 		GetKind() *string
@@ -200,10 +278,10 @@ func secretApplyTarget(obj runtime.ApplyConfiguration) (isSecret bool, namespace
 			return *s
 		}
 
-		return isCoreSecret(deref(ac.GetAPIVersion()), deref(ac.GetKind())), deref(ac.GetNamespace())
+		return deref(ac.GetAPIVersion()), deref(ac.GetKind()), deref(ac.GetNamespace()), true
 	}
 
-	return false, ""
+	return "", "", "", false
 }
 
 // Status and SubResource return clients that apply the same namespace check to the parent
@@ -265,10 +343,8 @@ func (s *secretScopedSubResourceWriter) Patch(ctx context.Context, obj ctrlrunti
 }
 
 func (s *secretScopedSubResourceWriter) Apply(ctx context.Context, obj runtime.ApplyConfiguration, opts ...ctrlruntimeclient.SubResourceApplyOption) error {
-	if isSecret, namespace := secretApplyTarget(obj); isSecret {
-		if err := s.client.scope.check(namespace); err != nil {
-			return err
-		}
+	if err := s.client.scope.checkApply(obj); err != nil {
+		return err
 	}
 
 	return s.writer.Apply(ctx, obj, opts...)
@@ -282,7 +358,12 @@ type secretScopedReader struct {
 }
 
 func (r *secretScopedReader) Get(ctx context.Context, key ctrlruntimeclient.ObjectKey, obj ctrlruntimeclient.Object, opts ...ctrlruntimeclient.GetOption) error {
-	if r.scope.isSecret(obj) {
+	isSecret, err := r.scope.isSecret(obj)
+	if err != nil {
+		return err
+	}
+
+	if isSecret {
 		if err := r.scope.check(key.Namespace); err != nil {
 			return err
 		}
@@ -292,7 +373,12 @@ func (r *secretScopedReader) Get(ctx context.Context, key ctrlruntimeclient.Obje
 }
 
 func (r *secretScopedReader) List(ctx context.Context, list ctrlruntimeclient.ObjectList, opts ...ctrlruntimeclient.ListOption) error {
-	if !r.scope.isSecret(list) {
+	isSecret, err := r.scope.isSecret(list)
+	if err != nil {
+		return err
+	}
+
+	if !isSecret {
 		return r.Reader.List(ctx, list, opts...)
 	}
 
@@ -316,7 +402,12 @@ func (r *secretScopedReader) List(ctx context.Context, list ctrlruntimeclient.Ob
 			return fmt.Errorf("cannot copy %T", list)
 		}
 
-		if err := r.Reader.List(ctx, part, append(opts, ctrlruntimeclient.InNamespace(namespace))...); err != nil {
+		// a new slice, so the caller's options are not changed
+		namespaceOpts := make([]ctrlruntimeclient.ListOption, 0, len(opts)+1)
+		namespaceOpts = append(namespaceOpts, opts...)
+		namespaceOpts = append(namespaceOpts, ctrlruntimeclient.InNamespace(namespace))
+
+		if err := r.Reader.List(ctx, part, namespaceOpts...); err != nil {
 			return err
 		}
 
@@ -339,7 +430,7 @@ type secretScopedManager struct {
 }
 
 func newSecretScopedManager(mgr manager.Manager, namespaces sets.Set[string]) manager.Manager {
-	scope := &secretScope{namespaces: namespaces, scheme: mgr.GetScheme()}
+	scope := &secretScope{namespaces: namespaces, scheme: mgr.GetScheme(), mapper: mgr.GetRESTMapper()}
 
 	return &secretScopedManager{
 		Manager:   mgr,

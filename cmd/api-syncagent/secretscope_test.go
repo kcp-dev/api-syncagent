@@ -191,7 +191,7 @@ func newScopedClients(ctx context.Context, t *testing.T, server *namespacedSecre
 		t.Fatalf("Failed to create client: %v", err)
 	}
 
-	scope := &secretScope{namespaces: secretCacheNamespaces(opts), scheme: scheme}
+	scope := &secretScope{namespaces: secretCacheNamespaces(opts), scheme: scheme, mapper: mapper}
 
 	return &secretScopedClient{Client: liveClient, cache: localCache, scope: scope},
 		&secretScopedReader{Reader: liveClient, scope: scope}
@@ -387,7 +387,7 @@ func TestSecretScopedClientAppliesInAllowedNamespaces(t *testing.T) {
 }
 
 func TestSecretScopedClientStatusIsWriterOnly(t *testing.T) {
-	client := &secretScopedClient{Client: buildStatusTestClient(t), scope: &secretScope{namespaces: sets.New(testAgentNamespace)}}
+	client := &secretScopedClient{Client: buildStatusTestClient(t), scope: &secretScope{namespaces: sets.New(testAgentNamespace), mapper: meta.NewDefaultRESTMapper(nil)}}
 
 	if _, ok := client.Status().(ctrlruntimeclient.SubResourceReader); ok {
 		t.Fatal("Status() must return a writer without a Get method.")
@@ -408,4 +408,75 @@ func buildStatusTestClient(t *testing.T) ctrlruntimeclient.Client {
 	}
 
 	return client
+}
+
+// TestSecretScopedClientRejectsSecretKindAliases covers kinds other than Secret that the discovery
+// RESTMapper also maps to Secrets, such as the lowercase "secret". Without a check they would pass
+// the scope as non-Secrets.
+func TestSecretScopedClientRejectsSecretKindAliases(t *testing.T) {
+	server := newNamespacedSecretServer(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+
+	client, reader := newScopedClients(ctx, t, server)
+	server.reset()
+
+	alias := func() *unstructured.Unstructured {
+		obj := &unstructured.Unstructured{}
+		obj.SetAPIVersion("v1")
+		obj.SetKind("secret")
+		obj.SetNamespace("sample-space")
+		obj.SetName("credentials")
+
+		return obj
+	}
+
+	aliasList := &unstructured.UnstructuredList{}
+	aliasList.SetAPIVersion("v1")
+	aliasList.SetKind("secretList")
+
+	key := types.NamespacedName{Namespace: "sample-space", Name: "credentials"}
+
+	calls := map[string]func() error{
+		"client get":    func() error { return client.Get(ctx, key, alias()) },
+		"client list":   func() error { return client.List(ctx, aliasList.DeepCopy()) },
+		"client create": func() error { return client.Create(ctx, alias()) },
+		"client delete": func() error { return client.Delete(ctx, alias()) },
+		"client apply": func() error {
+			return client.Apply(ctx, ctrlruntimeclient.ApplyConfigurationFromUnstructured(alias()), ctrlruntimeclient.FieldOwner("test"))
+		},
+		"status update": func() error { return client.Status().Update(ctx, alias()) },
+		"reader get":    func() error { return reader.Get(ctx, key, alias()) },
+		"reader list":   func() error { return reader.List(ctx, aliasList.DeepCopy()) },
+	}
+
+	for name, call := range calls {
+		if err := call(); !errors.Is(err, errSecretKindAlias) {
+			t.Errorf("%s: expected errSecretKindAlias, but got %v.", name, err)
+		}
+	}
+
+	if got := server.recorded(); len(got) > 0 {
+		t.Fatalf("Expected no Secret requests, but got %v.", got)
+	}
+}
+
+func TestSecretScopedReaderKeepsCallerListOptions(t *testing.T) {
+	server := newNamespacedSecretServer(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+
+	_, reader := newScopedClients(ctx, t, server)
+
+	// spare capacity, so an append in the reader could write into this array
+	opts := make([]ctrlruntimeclient.ListOption, 1, 2)
+	opts[0] = ctrlruntimeclient.MatchingLabels{}
+
+	if err := reader.List(ctx, unstructuredSecretList(), opts...); err != nil {
+		t.Fatalf("Failed to list Secrets: %v", err)
+	}
+
+	if spare := opts[:2][1]; spare != nil {
+		t.Fatalf("The reader wrote %v into the caller's options.", spare)
+	}
 }
