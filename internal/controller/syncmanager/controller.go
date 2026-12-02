@@ -69,6 +69,7 @@ type Reconciler struct {
 	stateNamespace        string
 	agentName             string
 	enableServerSideApply bool
+	cacheSyncTimeout      time.Duration
 	// numSyncWorkers is the number of concurrent workers within each sync controller.
 	numSyncWorkers int
 
@@ -92,6 +93,7 @@ func Add(
 	agentName string,
 	enableServerSideApply bool,
 	numSyncWorkers int,
+	cacheSyncTimeout time.Duration,
 ) error {
 	discoveryClient, err := discovery.NewClient(localManager.GetConfig())
 	if err != nil {
@@ -110,6 +112,7 @@ func Add(
 		resourceProber:        resourceProber,
 		enableServerSideApply: enableServerSideApply,
 		numSyncWorkers:        numSyncWorkers,
+		cacheSyncTimeout:      cacheSyncTimeout,
 		controllerEvents:      make(chan event.TypedGenericEvent[*syncagentv1alpha1.PublishedResource]),
 		syncControllers:       map[types.NamespacedName]*syncController{},
 	}
@@ -230,6 +233,7 @@ func (r *Reconciler) ensureSyncController(ctx context.Context, log *zap.SugaredL
 		r.stateNamespace,
 		r.agentName,
 		r.enableServerSideApply,
+		r.cacheSyncTimeout,
 		r.log,
 		r.numSyncWorkers,
 	)
