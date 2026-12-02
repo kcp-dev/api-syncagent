@@ -2453,7 +2453,7 @@ synced along the main resource.</p>
 any number of actual Kubernetes objects.</p>
 
 <p>(in the following rule, group is optional becaue core/v1 is represented by group=&ldquo;&rdquo;)
-group is included here because when an identityHash is used, core/v1 cannot possible be targetted</p>
+group is included here because when an identityHash is used, core/v1 cannot possibly be targeted</p>
 {% endraw %}
 </div>
 
@@ -3904,18 +3904,41 @@ that field in the GVK.</p>
 </div>
 
 <div class="property-description">
-{% raw %}<p>SyncStatus enables synchronization of the status subresource in the same direction as
-the spec (from the origin side to the destination side). When enabled, the agent will
-use the status subresource endpoint to update the destination object&rsquo;s status.
-This requires the related resource to have a status subresource configured in its CRD.</p>
+{% raw %}<p>SyncStatus enables synchronization of the status subresource. By default, status is synced
+in the same direction as the spec (from Origin to the opposite side). SyncStatusOrigin can
+select a different origin for status without changing the direction of spec synchronization.
+The agent uses the status subresource endpoint to update the receiving object&rsquo;s status.
+Both representations of the related resource must have a status subresource configured.</p>
+
+<p>Watch is required unless Origin and the effective SyncStatusOrigin are both kcp.</p>
+{% endraw %}
+</div>
+
+</div>
+</div>
+
+<div class="property depth-3">
+<div class="property-header">
+<h3 class="property-path" id="v1alpha1-.spec.related[*].syncStatusOrigin">.spec.related[*].syncStatusOrigin</h3>
+</div>
+<div class="property-body">
+<div class="property-meta">
+<span class="property-type">string</span>
+
+</div>
+
+<div class="property-description">
+{% raw %}<p>SyncStatusOrigin selects the side from which status is synchronized when SyncStatus is true.
+When omitted, it defaults to Origin, preserving the existing SyncStatus behavior.</p>
 
 <ul>
-<li>origin: kcp -&gt; status is synced from kcp to the service cluster</li>
-<li>origin: service -&gt; status is synced from the service cluster to kcp</li>
+<li>kcp: status is synced from kcp to the service cluster</li>
+<li>service: status is synced from the service cluster to kcp</li>
 </ul>
 
-<p>For origin: service, Watch must also be configured so that changes to the related
-resource&rsquo;s status trigger reconciliation and ensure the informer cache is populated.</p>
+<p>This field requires SyncStatus to be true. Watch must be configured unless both Origin
+and SyncStatusOrigin are kcp, so status changes trigger reconciliation and the required
+informer caches are populated.</p>
 {% endraw %}
 </div>
 
@@ -3953,9 +3976,9 @@ use the preferred version.</p>
 
 <div class="property-description">
 {% raw %}<p>Watch configures how the agent identifies the owning primary object when a related
-resource with origin: kcp changes. When set, the agent sets up a watch on the related
-resource type and uses the configured rule to enqueue the correct primary object.
-Without this field, changes to origin:kcp related resources do not trigger reconciliation.</p>
+resource changes. When configured, the agent watches the origin side and, if status
+synchronization is enabled, the side selected by SyncStatusOrigin. Without this field,
+changes to related resources do not trigger reconciliation.</p>
 {% endraw %}
 </div>
 
