@@ -235,9 +235,7 @@ func (s *objectSyncer) applyMutations(source, dest syncSide) (syncSide, syncSide
 	// from now on, we only work on the mutated source
 	source.object = sourceObj
 
-	// if the destination object already exists, we can mutate its status as well
-	// (this is mostly only relevant for the primary object sync, which goes
-	// kcp->service cluster; related resources do not backsync the status subresource).
+	// If the destination object already exists, mutate its status for back-syncing.
 	if dest.object != nil {
 		destObject, err = s.mutator.MutateStatus(dest.object.DeepCopy(), sourceObj)
 		if err != nil {
@@ -379,6 +377,12 @@ func (s *objectSyncer) syncObjectStatus(ctx context.Context, log *zap.SugaredLog
 
 		log.Debug("Updating source object status…")
 		if err := source.client.Status().Update(ctx, source.object); err != nil {
+			if apierrors.IsNotFound(err) {
+				// The /status subresource does not exist on the source resource.
+				// Retrying will not help; warn and allow other resources to sync.
+				s.recordEvent(ctx, source, dest, corev1.EventTypeWarning, "StatusSubresourceMissing", "Cannot sync status: the source resource does not have a status subresource. Add subresources.status to the CRD.")
+				return false, nil
+			}
 			return false, fmt.Errorf("failed to update source object status: %w", err)
 		}
 

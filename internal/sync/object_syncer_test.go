@@ -18,12 +18,15 @@ package sync
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"testing"
 
 	"go.uber.org/zap"
 
 	"github.com/kcp-dev/logicalcluster/v3"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/client-go/tools/record"
@@ -128,6 +131,113 @@ func TestHandleDeletionUsesPropagationPolicy(t *testing.T) {
 			}
 			if got == nil || *got != testcase.expected {
 				t.Fatalf("expected %q propagation policy, got %v", testcase.expected, got)
+			}
+		})
+	}
+}
+
+func TestObjectSyncerSyncsStatusBack(t *testing.T) {
+	modes := []struct {
+		name string
+		ssa  bool
+	}{
+		{name: "client-side merge"},
+		{name: "server-side apply", ssa: true},
+	}
+	testcases := []struct {
+		name                 string
+		hasStatusSubresource bool
+		updateErr            error
+		wantPhase            string
+		wantEvent            string
+	}{
+		{
+			name:                 "syncs destination status back to source",
+			hasStatusSubresource: true,
+			wantPhase:            "ready",
+			wantEvent:            "Normal ObjectStatusSynced ",
+		},
+		{
+			name:      "warns when source has no status subresource",
+			wantPhase: "pending",
+			wantEvent: "Warning StatusSubresourceMissing ",
+		},
+		{
+			name:                 "propagates other status update errors",
+			hasStatusSubresource: true,
+			updateErr:            apierrors.NewServiceUnavailable("status update failed"),
+			wantPhase:            "pending",
+		},
+	}
+
+	for _, mode := range modes {
+		t.Run(mode.name, func(t *testing.T) {
+			for _, testcase := range testcases {
+				t.Run(testcase.name, func(t *testing.T) {
+					source := makeUnstructuredWithStatus("my-widget", "", map[string]interface{}{"phase": "pending"})
+					dest := makeUnstructuredWithStatus("my-widget", "", map[string]interface{}{"phase": "ready"})
+					sourceClient := buildFakeClient(source)
+					if testcase.hasStatusSubresource {
+						sourceClient = buildFakeClientWithStatus(source)
+					}
+					if testcase.updateErr != nil {
+						sourceClient = newFakeClientBuilder().WithObjects(source).WithStatusSubresource(source).WithInterceptorFuncs(interceptor.Funcs{
+							SubResourceUpdate: func(_ context.Context, _ ctrlruntimeclient.Client, subResourceName string, _ ctrlruntimeclient.Object, _ ...ctrlruntimeclient.SubResourceUpdateOption) error {
+								if subResourceName != "status" {
+									t.Fatalf("unexpected subresource update: %s", subResourceName)
+								}
+								return testcase.updateErr
+							},
+						}).Build()
+					}
+
+					lastKnown := source.DeepCopy()
+					if err := stripMetadata(lastKnown); err != nil {
+						t.Fatalf("failed to prepare last-known state: %v", err)
+					}
+					syncer := &objectSyncer{
+						useServerSideApply: mode.ssa,
+						syncStatusBack:     true,
+						subresources:       []string{"status"},
+						stateStore:         &fakeStateStore{lastKnown: lastKnown},
+						destCreator: func(obj *unstructured.Unstructured) (*unstructured.Unstructured, error) {
+							return obj.DeepCopy(), nil
+						},
+					}
+					recorder := record.NewFakeRecorder(10)
+					ctx := WithEventRecorder(t.Context(), recorder)
+					requeue, err := syncer.Sync(ctx, zap.NewNop().Sugar(),
+						syncSide{object: source, client: sourceClient},
+						syncSide{object: dest, client: buildFakeClientWithStatus(dest)},
+					)
+					if !errors.Is(err, testcase.updateErr) {
+						t.Fatalf("expected error %v, got %v", testcase.updateErr, err)
+					}
+					if requeue {
+						t.Error("status back-sync should not request a requeue")
+					}
+
+					// Check the persisted status: the in-memory source is changed even if the update fails.
+					got := makeUnstructuredWithStatus("my-widget", "", nil)
+					if err := sourceClient.Get(ctx, ctrlruntimeclient.ObjectKeyFromObject(source), got); err != nil {
+						t.Fatalf("failed to get source object: %v", err)
+					}
+					phase, _, err := unstructured.NestedString(got.Object, "status", "phase")
+					if err != nil || phase != testcase.wantPhase {
+						t.Errorf("expected source status.phase=%q, got %q (error: %v)", testcase.wantPhase, phase, err)
+					}
+
+					select {
+					case event := <-recorder.Events:
+						if testcase.wantEvent == "" || !strings.HasPrefix(event, testcase.wantEvent) {
+							t.Errorf("expected event prefix %q, got %q", testcase.wantEvent, event)
+						}
+					default:
+						if testcase.wantEvent != "" {
+							t.Errorf("expected event prefix %q, but no event was recorded", testcase.wantEvent)
+						}
+					}
+				})
 			}
 		})
 	}
