@@ -126,10 +126,6 @@ func listOptions(opts []ctrlruntimeclient.ListOption) *ctrlruntimeclient.ListOpt
 	return listOpts
 }
 
-func listNamespace(opts []ctrlruntimeclient.ListOption) string {
-	return listOptions(opts).Namespace
-}
-
 // secretScopedClient serves Secret reads from the namespace-scoped cache, also for unstructured
 // objects, which the default client would read live and cluster-wide. It also refuses Secret
 // writes outside of --secret-namespaces: the Agent could not read such a Secret back, so it could
@@ -169,13 +165,15 @@ func (c *secretScopedClient) List(ctx context.Context, list ctrlruntimeclient.Ob
 		return c.Client.List(ctx, list, opts...)
 	}
 
-	if namespace := listNamespace(opts); namespace != "" {
-		if err := c.scope.check(namespace); err != nil {
+	// resolve the options once, so the checked namespace is the one that is used
+	listOpts := listOptions(opts)
+	if listOpts.Namespace != "" {
+		if err := c.scope.check(listOpts.Namespace); err != nil {
 			return err
 		}
 	}
 
-	return c.cache.List(ctx, list, opts...)
+	return c.cache.List(ctx, list, listOpts)
 }
 
 func (c *secretScopedClient) checkWrite(obj ctrlruntimeclient.Object) error {
@@ -229,16 +227,19 @@ func (c *secretScopedClient) DeleteAllOf(ctx context.Context, obj ctrlruntimecli
 		return err
 	}
 
-	if isSecret {
-		deleteOpts := &ctrlruntimeclient.DeleteAllOfOptions{}
-		deleteOpts.ApplyOptions(opts)
-
-		if err := c.scope.check(deleteOpts.Namespace); err != nil {
-			return err
-		}
+	if !isSecret {
+		return c.Client.DeleteAllOf(ctx, obj, opts...)
 	}
 
-	return c.Client.DeleteAllOf(ctx, obj, opts...)
+	// resolve the options once, so the checked namespace is the one that is used
+	deleteOpts := &ctrlruntimeclient.DeleteAllOfOptions{}
+	deleteOpts.ApplyOptions(opts)
+
+	if err := c.scope.check(deleteOpts.Namespace); err != nil {
+		return err
+	}
+
+	return c.Client.DeleteAllOf(ctx, obj, deleteOpts)
 }
 
 // Apply checks server-side apply configurations like the other writes. The Agent applies
@@ -435,16 +436,18 @@ func (r *secretScopedReader) List(ctx context.Context, list ctrlruntimeclient.Ob
 		return r.Reader.List(ctx, list, opts...)
 	}
 
-	if namespace := listNamespace(opts); namespace != "" {
-		if err := r.scope.check(namespace); err != nil {
+	// resolve the options once, so the checked namespace is the one that is used
+	listOpts := listOptions(opts)
+	if listOpts.Namespace != "" {
+		if err := r.scope.check(listOpts.Namespace); err != nil {
 			return err
 		}
 
-		return r.Reader.List(ctx, list, opts...)
+		return r.Reader.List(ctx, list, listOpts)
 	}
 
 	// Each namespace is a separate request, so a page of one request is not a page of the result.
-	if listOpts := listOptions(opts); listOpts.Limit > 0 || listOpts.Continue != "" {
+	if listOpts.Limit > 0 || listOpts.Continue != "" {
 		return errors.New("a paginated List of Secrets needs a namespace when --secret-namespaces is set")
 	}
 
@@ -455,12 +458,10 @@ func (r *secretScopedReader) List(ctx context.Context, list ctrlruntimeclient.Ob
 			return fmt.Errorf("cannot copy %T", list)
 		}
 
-		// a new slice, so the caller's options are not changed
-		namespaceOpts := make([]ctrlruntimeclient.ListOption, 0, len(opts)+1)
-		namespaceOpts = append(namespaceOpts, opts...)
-		namespaceOpts = append(namespaceOpts, ctrlruntimeclient.InNamespace(namespace))
+		namespaceOpts := *listOpts
+		namespaceOpts.Namespace = namespace
 
-		if err := r.Reader.List(ctx, part, namespaceOpts...); err != nil {
+		if err := r.Reader.List(ctx, part, &namespaceOpts); err != nil {
 			return err
 		}
 
@@ -472,7 +473,21 @@ func (r *secretScopedReader) List(ctx context.Context, list ctrlruntimeclient.Ob
 		items = append(items, partItems...)
 	}
 
-	return meta.SetList(list, items)
+	if err := meta.SetList(list, items); err != nil {
+		return err
+	}
+
+	// the result spans several requests, so no request's list metadata applies to it
+	listMeta, err := meta.ListAccessor(list)
+	if err != nil {
+		return err
+	}
+
+	listMeta.SetContinue("")
+	listMeta.SetRemainingItemCount(nil)
+	listMeta.SetResourceVersion("")
+
+	return nil
 }
 
 // secretScopedManager hands out a client and an API reader that respect --secret-namespaces.

@@ -549,3 +549,81 @@ func TestSecretScopedClientRefusesUncheckableRequests(t *testing.T) {
 		t.Fatalf("Expected no Secret requests, but got %v.", got)
 	}
 }
+
+// flippingNamespace returns sample-space on its first evaluation and other-space afterwards.
+type flippingNamespace struct {
+	calls int
+}
+
+func (f *flippingNamespace) namespace() string {
+	f.calls++
+	if f.calls == 1 {
+		return "sample-space"
+	}
+
+	return "other-space"
+}
+
+func (f *flippingNamespace) ApplyToList(opts *ctrlruntimeclient.ListOptions) {
+	opts.Namespace = f.namespace()
+}
+
+func (f *flippingNamespace) ApplyToDeleteAllOf(opts *ctrlruntimeclient.DeleteAllOfOptions) {
+	opts.Namespace = f.namespace()
+}
+
+func TestSecretScopeEvaluatesOptionsOnce(t *testing.T) {
+	server := newNamespacedSecretServer(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+
+	client, reader := newScopedClients(ctx, t, server)
+	server.reset()
+
+	listOpt := &flippingNamespace{}
+	if err := reader.List(ctx, unstructuredSecretList(), listOpt); err != nil {
+		t.Fatalf("Failed to list Secrets: %v", err)
+	}
+
+	deleteOpt := &flippingNamespace{}
+	// the test server does not implement deletecollection, only the request path matters
+	_ = client.DeleteAllOf(ctx, &corev1.Secret{}, deleteOpt)
+
+	if listOpt.calls != 1 || deleteOpt.calls != 1 {
+		t.Errorf("Expected each option to be evaluated once, but got %d (list) and %d (delete).", listOpt.calls, deleteOpt.calls)
+	}
+
+	for _, request := range server.recorded() {
+		if strings.Contains(request, "other-space") {
+			t.Fatalf("Expected no request in other-space, but got %v.", server.recorded())
+		}
+	}
+}
+
+func TestSecretScopedReaderClearsAggregateListMetadata(t *testing.T) {
+	server := newNamespacedSecretServer(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+
+	_, reader := newScopedClients(ctx, t, server)
+
+	// a list that an earlier paginated request filled
+	list := unstructuredSecretList()
+	remaining := int64(5)
+	list.SetContinue("old-token")
+	list.SetRemainingItemCount(&remaining)
+	list.SetResourceVersion("42")
+
+	if err := reader.List(ctx, list); err != nil {
+		t.Fatalf("Failed to list Secrets: %v", err)
+	}
+
+	if list.GetContinue() != "" || list.GetRemainingItemCount() != nil || list.GetResourceVersion() != "" {
+		t.Fatalf("Expected no list metadata on an aggregate list, but got continue %q, remainingItemCount %v, resourceVersion %q.",
+			list.GetContinue(), list.GetRemainingItemCount(), list.GetResourceVersion())
+	}
+
+	if len(list.Items) == 0 {
+		t.Fatal("Expected Secrets in the aggregate list.")
+	}
+}
