@@ -36,7 +36,9 @@ import (
 	kcpapisv1alpha1 "github.com/kcp-dev/sdk/apis/apis/v1alpha1"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/rest"
 	toolscache "k8s.io/client-go/tools/cache"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
@@ -44,6 +46,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/manager"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 	mcmanager "sigs.k8s.io/multicluster-runtime/pkg/manager"
 )
 
@@ -146,7 +149,7 @@ func TestSyncControllerRecovery(t *testing.T) {
 		log:              log,
 		discoveryClient:  disc,
 		resourceProber:   discovery.NewResourceProber(cfg, local, "test"),
-		syncControllers:  map[string]*syncController{},
+		syncControllers:  map[types.NamespacedName]*syncController{},
 		controllerEvents: make(chan event.TypedGenericEvent[*syncagentv1alpha1.PublishedResource], 1),
 	}
 	result, err := r.ensureSyncController(ctx, log, pr)
@@ -201,11 +204,50 @@ func TestSyncControllerRecovery(t *testing.T) {
 	if logs.FilterMessage("Creating new sync controller…").Len() != 2 {
 		t.Fatal("duplicated healthy controller")
 	}
+	checkChangedPublishedResource(ctx, t, r, log, logs, pr)
 	cancel()
 	select {
-	case <-r.syncControllers[getPublishedResourceKey(pr)].done:
+	case <-r.syncControllers[ctrlruntimeclient.ObjectKeyFromObject(pr)].done:
 	case <-time.After(5 * time.Second):
 		t.Fatal("replacement did not stop")
+	}
+}
+
+// checkChangedPublishedResource checks that a changed PublishedResource replaces its running
+// controller, and that a controller that stopped for an older version is replaced without backoff.
+func checkChangedPublishedResource(ctx context.Context, t *testing.T, r *Reconciler, log *zap.SugaredLogger, logs *observer.ObservedLogs, pr *syncagentv1alpha1.PublishedResource) {
+	t.Helper()
+
+	name := ctrlruntimeclient.ObjectKeyFromObject(pr)
+	outdated := r.syncControllers[name]
+	pr = pr.DeepCopy()
+	pr.ResourceVersion = "2"
+	if result, err := r.ensureSyncController(ctx, log, pr); err != nil || !result.IsZero() {
+		t.Fatalf("changed PublishedResource: %v %v", result, err)
+	}
+	if current := r.syncControllers[name]; current == outdated || current.key != getPublishedResourceKey(pr) {
+		t.Fatal("changed PublishedResource did not replace its controller")
+	}
+	select {
+	case <-outdated.done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("outdated controller did not stop")
+	}
+	// A controller that stopped for an older version is replaced without backoff.
+	stopped := r.syncControllers[name]
+	stopped.cancel(errors.New("stopped by test"))
+	select {
+	case <-stopped.done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("controller did not stop")
+	}
+	pr = pr.DeepCopy()
+	pr.ResourceVersion = "3"
+	if result, err := r.ensureSyncController(ctx, log, pr); err != nil || !result.IsZero() {
+		t.Fatalf("stopped controller of an older version: %v %v", result, err)
+	}
+	if logs.FilterMessage("Creating new sync controller…").Len() != 4 {
+		t.Fatal("stopped controller of an older version was not replaced right away")
 	}
 }
 
@@ -256,17 +298,17 @@ func TestCleanupDoesNotRemoveReplacement(t *testing.T) {
 	ctx, cancel := context.WithCancelCause(t.Context())
 	old := &syncController{Runnable: testRunnable{start: func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }}, cancel: cancel, done: make(chan struct{}), notify: func() { t.Error("intentional cleanup requested retry") }}
 	pr := &syncagentv1alpha1.PublishedResource{ObjectMeta: metav1.ObjectMeta{Name: "test", UID: "uid", ResourceVersion: "1"}}
-	key := getPublishedResourceKey(pr)
-	r := &Reconciler{syncControllers: map[string]*syncController{key: old}}
-	if err := r.cleanupController(zap.NewNop().Sugar(), pr); err != nil {
+	name := ctrlruntimeclient.ObjectKeyFromObject(pr)
+	r := &Reconciler{syncControllers: map[types.NamespacedName]*syncController{name: old}}
+	if err := r.cleanupController(zap.NewNop().Sugar(), name); err != nil {
 		t.Fatal(err)
 	}
 	replacement := &syncController{done: make(chan struct{})}
-	r.syncControllers[key] = replacement
+	r.syncControllers[name] = replacement
 	if err := old.Start(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
-	if r.syncControllers[key] != replacement {
+	if r.syncControllers[name] != replacement {
 		t.Fatal("old completion removed replacement")
 	}
 }
@@ -289,5 +331,177 @@ func TestNextRetryDelay(t *testing.T) {
 				t.Fatalf("got %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+var testName = types.NamespacedName{Name: "my-pr"}
+
+func newTestReconciler(t *testing.T, objects ...ctrlruntimeclient.Object) *Reconciler {
+	t.Helper()
+
+	scheme := runtime.NewScheme()
+	if err := syncagentv1alpha1.AddToScheme(scheme); err != nil {
+		t.Fatalf("Failed to build scheme: %v", err)
+	}
+
+	return &Reconciler{
+		ctx:             context.Background(),
+		log:             zap.NewNop().Sugar(),
+		localManager:    testManager{c: fake.NewClientBuilder().WithScheme(scheme).WithObjects(objects...).Build()},
+		prFilter:        labels.Everything(),
+		syncControllers: map[types.NamespacedName]*syncController{},
+	}
+}
+
+func recordTestController(r *Reconciler, key string) context.Context {
+	ctx, cancel := context.WithCancelCause(context.Background())
+	r.recordController(r.log, testName, &syncController{key: key, cancel: cancel, done: make(chan struct{})})
+
+	return ctx
+}
+
+func TestChangedPublishedResourceReplacesController(t *testing.T) {
+	r := newTestReconciler(t)
+
+	oldCtx := recordTestController(r, "uid-1")
+	newCtx := recordTestController(r, "uid-2")
+
+	if oldCtx.Err() == nil {
+		t.Error("Controller for the old version of the PublishedResource must be stopped.")
+	}
+
+	if newCtx.Err() != nil {
+		t.Error("Controller for the new version of the PublishedResource must keep running.")
+	}
+
+	if current := r.syncControllers[testName]; current.key != "uid-2" {
+		t.Errorf("Expected controller for the new version to be recorded, got %q.", current.key)
+	}
+}
+
+func TestFailedStartKeepsOutdatedController(t *testing.T) {
+	r := newTestReconciler(t)
+
+	oldCtx := recordTestController(r, "uid-1")
+
+	newCtx, newCancel := context.WithCancelCause(context.Background())
+	failed := &syncController{key: "uid-2", cancel: newCancel, done: make(chan struct{})}
+	if err := r.startAndRecord(r.log, testName, failed, func() error { return errors.New("boom") }); err == nil {
+		t.Fatal("Expected an error.")
+	}
+
+	if oldCtx.Err() != nil {
+		t.Error("Controller for the old version must keep running when its successor failed to start.")
+	}
+
+	if newCtx.Err() == nil {
+		t.Error("Controller that failed to start must be cancelled.")
+	}
+
+	if current := r.syncControllers[testName]; current.key != "uid-1" {
+		t.Errorf("Expected the old controller to stay recorded so that the start is retried, got %q.", current.key)
+	}
+
+	// the retry succeeds and replaces the old controller
+	_, retryCancel := context.WithCancelCause(context.Background())
+	retry := &syncController{key: "uid-2", cancel: retryCancel, done: make(chan struct{})}
+	if err := r.startAndRecord(r.log, testName, retry, func() error { return nil }); err != nil {
+		t.Fatalf("Unexpected error: %v", err)
+	}
+
+	if oldCtx.Err() == nil {
+		t.Error("Controller for the old version must be stopped once its successor has started.")
+	}
+
+	if current := r.syncControllers[testName]; current.key != "uid-2" {
+		t.Errorf("Expected controller for the new version to be recorded, got %q.", current.key)
+	}
+}
+
+func TestDeletedPublishedResourceStopsController(t *testing.T) {
+	r := newTestReconciler(t)
+
+	ctx := recordTestController(r, "uid-1")
+
+	if _, err := r.Reconcile(context.Background(), reconcile.Request{NamespacedName: testName}); err != nil {
+		t.Fatalf("Unexpected error: %v", err)
+	}
+
+	if ctx.Err() == nil {
+		t.Error("Controller of a deleted PublishedResource must be stopped.")
+	}
+
+	if _, exists := r.syncControllers[testName]; exists {
+		t.Error("Controller of a deleted PublishedResource must be forgotten.")
+	}
+}
+
+func TestPublishedResourceInDeletionStopsController(t *testing.T) {
+	now := metav1.Now()
+	pubRes := &syncagentv1alpha1.PublishedResource{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:              testName.Name,
+			UID:               "uid",
+			DeletionTimestamp: &now,
+			// the fake client refuses objects with a deletionTimestamp but no finalizers
+			Finalizers: []string{"example.com/test"},
+		},
+		// a processed PublishedResource, so that the deletionTimestamp is the only reason to stop
+		Status: syncagentv1alpha1.PublishedResourceStatus{
+			ResourceSchemaName: "v1.things.example.com",
+		},
+	}
+
+	r := newTestReconciler(t, pubRes)
+
+	// the controller was started for an older version, before the deletionTimestamp was set
+	ctx := recordTestController(r, "uid-1")
+
+	if _, err := r.Reconcile(context.Background(), reconcile.Request{NamespacedName: testName}); err != nil {
+		t.Fatalf("Unexpected error: %v", err)
+	}
+
+	if ctx.Err() == nil {
+		t.Error("Controller of a PublishedResource in deletion must be stopped.")
+	}
+
+	if _, exists := r.syncControllers[testName]; exists {
+		t.Error("Controller of a PublishedResource in deletion must be forgotten.")
+	}
+}
+
+func TestPublishedResourceNotMatchingSelectorStopsController(t *testing.T) {
+	pubRes := &syncagentv1alpha1.PublishedResource{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:   testName.Name,
+			UID:    "uid",
+			Labels: map[string]string{"agent": "other"},
+		},
+		Status: syncagentv1alpha1.PublishedResourceStatus{
+			ResourceSchemaName: "v1.things.example.com",
+		},
+	}
+
+	r := newTestReconciler(t, pubRes)
+	r.prFilter = labels.SelectorFromSet(labels.Set{"agent": "mine"})
+
+	current := &syncagentv1alpha1.PublishedResource{}
+	if err := r.localManager.GetClient().Get(context.Background(), testName, current); err != nil {
+		t.Fatalf("Failed to get PublishedResource: %v", err)
+	}
+
+	// the controller was started for this version, before the selector stopped matching
+	ctx := recordTestController(r, getPublishedResourceKey(current))
+
+	if _, err := r.Reconcile(context.Background(), reconcile.Request{NamespacedName: testName}); err != nil {
+		t.Fatalf("Unexpected error: %v", err)
+	}
+
+	if ctx.Err() == nil {
+		t.Error("Controller of a PublishedResource that no longer matches the selector must be stopped.")
+	}
+
+	if _, exists := r.syncControllers[testName]; exists {
+		t.Error("Controller of a PublishedResource that no longer matches the selector must be forgotten.")
 	}
 }

@@ -31,7 +31,9 @@ import (
 	"github.com/kcp-dev/api-syncagent/internal/projection"
 	syncagentv1alpha1 "github.com/kcp-dev/api-syncagent/sdk/apis/syncagent/v1alpha1"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/labels"
+	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	ctrlruntimeclient "sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/event"
@@ -71,11 +73,11 @@ type Reconciler struct {
 	numSyncWorkers int
 
 	controllerEvents chan event.TypedGenericEvent[*syncagentv1alpha1.PublishedResource]
-	// A map of sync controllers, one for each PublishedResource, using their
-	// UIDs and resourceVersion as the map keys; using the version ensures that
-	// when a PR changes, the old controller is orphaned and will be shut down.
+	// A map of sync controllers, one for each PublishedResource. Each controller
+	// remembers the UID and resourceVersion of the PublishedResource it was
+	// created for, so that when a PR changes, its old controller is replaced.
 	// Only accessed by the reconcile worker, so no lock is needed.
-	syncControllers map[string]*syncController
+	syncControllers map[types.NamespacedName]*syncController
 }
 
 // Add creates a new controller and adds it to the given manager.
@@ -109,7 +111,7 @@ func Add(
 		enableServerSideApply: enableServerSideApply,
 		numSyncWorkers:        numSyncWorkers,
 		controllerEvents:      make(chan event.TypedGenericEvent[*syncagentv1alpha1.PublishedResource]),
-		syncControllers:       map[string]*syncController{},
+		syncControllers:       map[types.NamespacedName]*syncController{},
 	}
 
 	bldr := builder.
@@ -135,7 +137,12 @@ func (r *Reconciler) Reconcile(ctx context.Context, req reconcile.Request) (reco
 
 	pubRes := &syncagentv1alpha1.PublishedResource{}
 	if err := r.localManager.GetClient().Get(ctx, req.NamespacedName, pubRes); err != nil {
-		return reconcile.Result{}, ctrlruntimeclient.IgnoreNotFound(err)
+		if apierrors.IsNotFound(err) {
+			// PublishedResources have no finalizer, so a deleted one is only noticed here.
+			return reconcile.Result{}, r.cleanupController(log, req.NamespacedName)
+		}
+
+		return reconcile.Result{}, err
 	}
 
 	var (
@@ -143,10 +150,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req reconcile.Request) (reco
 		result reconcile.Result
 	)
 
-	if pubRes.DeletionTimestamp != nil || pubRes.Status.ResourceSchemaName == "" || !isSyncEnabled(pubRes) {
-		// For PubRes that have not yet been processed, have their sync disabled or are in
-		// deletion, we cleanup and stop any potentially running sync controller.
-		err = r.cleanupController(log, pubRes)
+	if pubRes.DeletionTimestamp != nil || pubRes.Status.ResourceSchemaName == "" || !isSyncEnabled(pubRes) || !r.prFilter.Matches(labels.Set(pubRes.Labels)) {
+		// For PubRes that have not yet been processed, have their sync disabled, are in
+		// deletion or no longer match the selector, we cleanup and stop any potentially
+		// running sync controller.
+		err = r.cleanupController(log, req.NamespacedName)
 	} else {
 		// Otherwise, ensure a sync controller is running.
 		result, err = r.ensureSyncController(ctx, log, pubRes)
@@ -157,6 +165,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req reconcile.Request) (reco
 
 func (r *Reconciler) ensureSyncController(ctx context.Context, log *zap.SugaredLogger, pubRes *syncagentv1alpha1.PublishedResource) (reconcile.Result, error) {
 	key := getPublishedResourceKey(pubRes)
+	name := ctrlruntimeclient.ObjectKeyFromObject(pubRes)
 
 	if r.ctx.Err() != nil {
 		return reconcile.Result{}, nil
@@ -165,16 +174,23 @@ func (r *Reconciler) ensureSyncController(ctx context.Context, log *zap.SugaredL
 	retryDelay := syncControllerMinRetryDelay
 
 	// Stopped controllers are only removed here, so a late exit can't remove a replacement.
-	if controller, exists := r.syncControllers[key]; exists {
+	if controller, exists := r.syncControllers[name]; exists {
 		select {
 		case <-controller.done:
-			if delay := time.Until(controller.finishedAt.Add(controller.retryDelay)); delay > 0 {
-				return reconcile.Result{RequeueAfter: delay}, nil
+			// Only the same version backs off; a controller that stopped for an older
+			// version is replaced right away.
+			if controller.key == key {
+				if delay := time.Until(controller.finishedAt.Add(controller.retryDelay)); delay > 0 {
+					return reconcile.Result{RequeueAfter: delay}, nil
+				}
+				retryDelay = nextRetryDelay(controller)
 			}
-			retryDelay = nextRetryDelay(controller)
-			delete(r.syncControllers, key)
+			delete(r.syncControllers, name)
 		default:
-			return reconcile.Result{}, nil
+			// An outdated controller keeps running until its successor has started.
+			if controller.key == key {
+				return reconcile.Result{}, nil
+			}
 		}
 	}
 
@@ -224,6 +240,7 @@ func (r *Reconciler) ensureSyncController(ctx context.Context, log *zap.SugaredL
 
 	controller := &syncController{
 		Runnable:   runnable,
+		key:        key,
 		cancel:     ctrlCancel,
 		done:       make(chan struct{}),
 		retryDelay: retryDelay,
@@ -234,28 +251,49 @@ func (r *Reconciler) ensureSyncController(ctx context.Context, log *zap.SugaredL
 			}
 		},
 	}
-	r.syncControllers[key] = controller
 
 	// time to start the controller; this will spawn a new goroutine if
 	// successful; the new controller will be pre-seeded with all knonwn
 	// (engaged) clusters by the DMCM.
-	if err = r.dmcm.StartController(ctrlCtx, log.With("prkey", key), controller); err != nil {
-		ctrlCancel(errors.New("failed to start sync controller"))
-		delete(r.syncControllers, key)
-		return reconcile.Result{}, fmt.Errorf("failed to start sync controller: %w", err)
-	}
+	err = r.startAndRecord(log, name, controller, func() error {
+		return r.dmcm.StartController(ctrlCtx, log.With("prkey", key), controller)
+	})
 
-	return reconcile.Result{}, nil
+	return reconcile.Result{}, err
 }
 
-func (r *Reconciler) cleanupController(log *zap.SugaredLogger, pubRes *syncagentv1alpha1.PublishedResource) error {
-	key := getPublishedResourceKey(pubRes)
-	log.Infow("Stopping sync controller…", "prkey", key)
+// startAndRecord starts a controller and only records it if the start succeeded. An
+// outdated controller for the same PublishedResource is replaced only then, so a failed
+// start does not leave the PublishedResource without a controller.
+func (r *Reconciler) startAndRecord(log *zap.SugaredLogger, name types.NamespacedName, controller *syncController, start func() error) error {
+	if err := start(); err != nil {
+		controller.cancel(errors.New("failed to start sync controller"))
+		return fmt.Errorf("failed to start sync controller: %w", err)
+	}
 
-	controller, ok := r.syncControllers[key]
+	r.recordController(log, name, controller)
+
+	return nil
+}
+
+// recordController remembers the controller for the given PublishedResource. A controller
+// that is still running for an older version of the same PublishedResource is stopped, so
+// that only one sync controller per PublishedResource is active.
+func (r *Reconciler) recordController(log *zap.SugaredLogger, name types.NamespacedName, controller *syncController) {
+	if outdated, ok := r.syncControllers[name]; ok {
+		log.Infow("Stopping outdated sync controller…", "prkey", outdated.key, "name", name.Name)
+		outdated.cancel(errors.New("PublishedResource has changed"))
+	}
+
+	r.syncControllers[name] = controller
+}
+
+func (r *Reconciler) cleanupController(log *zap.SugaredLogger, name types.NamespacedName) error {
+	controller, ok := r.syncControllers[name]
 	if ok {
+		log.Infow("Stopping sync controller…", "prkey", controller.key, "name", name.Name)
 		controller.cancel(errors.New("controller is no longer needed"))
-		delete(r.syncControllers, key)
+		delete(r.syncControllers, name)
 	}
 
 	return nil
@@ -283,6 +321,8 @@ func isSyncEnabled(pr *syncagentv1alpha1.PublishedResource) bool {
 // syncController requests a reconcile when the wrapped controller exits unexpectedly.
 type syncController struct {
 	mcmanager.Runnable
+	// key is the UID and resourceVersion of the PublishedResource the controller was created for.
+	key        string
 	cancel     context.CancelCauseFunc
 	done       chan struct{}
 	notify     func()
