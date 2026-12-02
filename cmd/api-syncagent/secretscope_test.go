@@ -511,3 +511,41 @@ func TestSecretScopedReaderKeepsCallerListOptions(t *testing.T) {
 		t.Fatalf("The reader wrote %v into the caller's options.", spare)
 	}
 }
+
+// opaqueApplyConfiguration is an apply configuration without apiVersion, kind or namespace getters.
+type opaqueApplyConfiguration struct{}
+
+func (opaqueApplyConfiguration) IsApplyConfiguration() {}
+
+func TestSecretScopedClientRefusesUncheckableRequests(t *testing.T) {
+	server := newNamespacedSecretServer(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+
+	client, _ := newScopedClients(ctx, t, server)
+	server.reset()
+
+	// <namespace>/secrets is the Secret collection of that namespace
+	namespace := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "other-space"}}
+	secrets := client.SubResource("secrets")
+
+	if err := secrets.Get(ctx, namespace, &corev1.Secret{}); !errors.Is(err, errSecretSubResource) {
+		t.Errorf("subresource get: expected errSecretSubResource, but got %v.", err)
+	}
+
+	if err := secrets.Create(ctx, namespace, &corev1.Secret{}); !errors.Is(err, errSecretSubResource) {
+		t.Errorf("subresource create: expected errSecretSubResource, but got %v.", err)
+	}
+
+	if err := secrets.Apply(ctx, ctrlruntimeclient.ApplyConfigurationFromUnstructured(unstructuredSecret())); !errors.Is(err, errSecretSubResource) {
+		t.Errorf("subresource apply: expected errSecretSubResource, but got %v.", err)
+	}
+
+	if err := client.Apply(ctx, opaqueApplyConfiguration{}); err == nil || !strings.Contains(err.Error(), "--secret-namespaces") {
+		t.Errorf("apply: expected the scope to refuse an apply configuration without a kind, but got %v.", err)
+	}
+
+	if got := server.recorded(); len(got) > 0 {
+		t.Fatalf("Expected no Secret requests, but got %v.", got)
+	}
+}

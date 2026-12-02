@@ -40,6 +40,10 @@ var errSecretNamespace = errors.New("namespace is not in --secret-namespaces")
 // namespace restriction are keyed by the canonical kind, so such a request could leave the scope.
 var errSecretKindAlias = errors.New("a Secret request must use the kind Secret when --secret-namespaces is set")
 
+// errSecretSubResource is returned for the subresource "secrets", which reaches the Secrets of a
+// Namespace parent without a namespace check.
+var errSecretSubResource = errors.New("the subresource secrets is not allowed when --secret-namespaces is set")
+
 var secretsResource = corev1.SchemeGroupVersion.WithResource("secrets").GroupResource()
 
 // secretScope limits Secret reads on the service cluster to a set of namespaces. With
@@ -247,39 +251,32 @@ func (c *secretScopedClient) Apply(ctx context.Context, obj runtime.ApplyConfigu
 	return c.Client.Apply(ctx, obj, opts...)
 }
 
-// checkApply checks the namespace of an apply configuration for Secrets.
+// checkApply checks the namespace of an apply configuration for Secrets. It finds the kind like
+// the client does: through the scheme for a runtime.Object (this includes unstructured
+// configurations), otherwise through the apiVersion and kind fields. A configuration that it
+// cannot resolve is refused.
 func (s *secretScope) checkApply(obj runtime.ApplyConfiguration) error {
-	apiVersion, kind, namespace, ok := applyTarget(obj)
-	if !ok {
-		return nil
-	}
+	var (
+		gvk       schema.GroupVersionKind
+		namespace string
+	)
 
-	gv, err := schema.ParseGroupVersion(apiVersion)
-	if err != nil {
-		return err
-	}
-
-	isSecret, err := s.isSecretKind(gv.WithKind(kind), false)
-	if err != nil {
-		return err
-	}
-
-	if isSecret {
-		return s.check(namespace)
-	}
-
-	return nil
-}
-
-func applyTarget(obj runtime.ApplyConfiguration) (apiVersion, kind, namespace string, ok bool) {
 	switch ac := obj.(type) {
-	case interface {
-		GetAPIVersion() string
-		GetKind() string
-		GetNamespace() string
-	}:
-		// an unstructured object, as returned by client.ApplyConfigurationFromUnstructured
-		return ac.GetAPIVersion(), ac.GetKind(), ac.GetNamespace(), true
+	case runtime.Object:
+		var err error
+
+		gvk, err = apiutil.GVKForObject(ac, s.scheme)
+		if err != nil {
+			return err
+		}
+
+		accessor, err := meta.Accessor(ac)
+		if err != nil {
+			return err
+		}
+
+		namespace = accessor.GetNamespace()
+
 	case interface {
 		GetAPIVersion() *string
 		GetKind() *string
@@ -292,22 +289,40 @@ func applyTarget(obj runtime.ApplyConfiguration) (apiVersion, kind, namespace st
 			return *s
 		}
 
-		return deref(ac.GetAPIVersion()), deref(ac.GetKind()), deref(ac.GetNamespace()), true
+		gv, err := schema.ParseGroupVersion(deref(ac.GetAPIVersion()))
+		if err != nil {
+			return err
+		}
+
+		gvk = gv.WithKind(deref(ac.GetKind()))
+		namespace = deref(ac.GetNamespace())
+
+	default:
+		return fmt.Errorf("cannot check the target of apply configuration %T against --secret-namespaces", obj)
 	}
 
-	return "", "", "", false
+	isSecret, err := s.isSecretKind(gvk, false)
+	if err != nil {
+		return err
+	}
+
+	if isSecret {
+		return s.check(namespace)
+	}
+
+	return nil
 }
 
 // Status and SubResource return clients that apply the same namespace check to the parent
 // object. Secrets have no subresources today, so this only keeps the guarantee complete.
 func (c *secretScopedClient) Status() ctrlruntimeclient.SubResourceWriter {
-	return &secretScopedSubResourceWriter{writer: c.Client.Status(), client: c}
+	return &secretScopedSubResourceWriter{writer: c.Client.Status(), client: c, name: "status"}
 }
 
 func (c *secretScopedClient) SubResource(subResource string) ctrlruntimeclient.SubResourceClient {
 	inner := c.Client.SubResource(subResource)
 	return &secretScopedSubResource{
-		secretScopedSubResourceWriter: secretScopedSubResourceWriter{writer: inner, client: c},
+		secretScopedSubResourceWriter: secretScopedSubResourceWriter{writer: inner, client: c, name: subResource},
 		reader:                        inner,
 	}
 }
@@ -316,6 +331,26 @@ func (c *secretScopedClient) SubResource(subResource string) ctrlruntimeclient.S
 type secretScopedSubResourceWriter struct {
 	writer ctrlruntimeclient.SubResourceWriter
 	client *secretScopedClient
+	name   string
+}
+
+// checkName refuses the subresource "secrets": the request path <parent>/<name>/secrets of a
+// Namespace parent is the Secret collection of that namespace.
+func (s *secretScopedSubResourceWriter) checkName() error {
+	if s.name == "secrets" {
+		return fmt.Errorf("subresource %q: %w", s.name, errSecretSubResource)
+	}
+
+	return nil
+}
+
+// checkParent checks the subresource name and the parent object.
+func (s *secretScopedSubResourceWriter) checkParent(obj ctrlruntimeclient.Object) error {
+	if err := s.checkName(); err != nil {
+		return err
+	}
+
+	return s.client.checkWrite(obj)
 }
 
 // secretScopedSubResource adds the checked subresource read.
@@ -325,7 +360,7 @@ type secretScopedSubResource struct {
 }
 
 func (s *secretScopedSubResource) Get(ctx context.Context, obj ctrlruntimeclient.Object, subResource ctrlruntimeclient.Object, opts ...ctrlruntimeclient.SubResourceGetOption) error {
-	if err := s.client.checkWrite(obj); err != nil {
+	if err := s.checkParent(obj); err != nil {
 		return err
 	}
 
@@ -333,7 +368,7 @@ func (s *secretScopedSubResource) Get(ctx context.Context, obj ctrlruntimeclient
 }
 
 func (s *secretScopedSubResourceWriter) Create(ctx context.Context, obj ctrlruntimeclient.Object, subResource ctrlruntimeclient.Object, opts ...ctrlruntimeclient.SubResourceCreateOption) error {
-	if err := s.client.checkWrite(obj); err != nil {
+	if err := s.checkParent(obj); err != nil {
 		return err
 	}
 
@@ -341,7 +376,7 @@ func (s *secretScopedSubResourceWriter) Create(ctx context.Context, obj ctrlrunt
 }
 
 func (s *secretScopedSubResourceWriter) Update(ctx context.Context, obj ctrlruntimeclient.Object, opts ...ctrlruntimeclient.SubResourceUpdateOption) error {
-	if err := s.client.checkWrite(obj); err != nil {
+	if err := s.checkParent(obj); err != nil {
 		return err
 	}
 
@@ -349,7 +384,7 @@ func (s *secretScopedSubResourceWriter) Update(ctx context.Context, obj ctrlrunt
 }
 
 func (s *secretScopedSubResourceWriter) Patch(ctx context.Context, obj ctrlruntimeclient.Object, patch ctrlruntimeclient.Patch, opts ...ctrlruntimeclient.SubResourcePatchOption) error {
-	if err := s.client.checkWrite(obj); err != nil {
+	if err := s.checkParent(obj); err != nil {
 		return err
 	}
 
@@ -357,6 +392,10 @@ func (s *secretScopedSubResourceWriter) Patch(ctx context.Context, obj ctrlrunti
 }
 
 func (s *secretScopedSubResourceWriter) Apply(ctx context.Context, obj runtime.ApplyConfiguration, opts ...ctrlruntimeclient.SubResourceApplyOption) error {
+	if err := s.checkName(); err != nil {
+		return err
+	}
+
 	if err := s.client.scope.checkApply(obj); err != nil {
 		return err
 	}
