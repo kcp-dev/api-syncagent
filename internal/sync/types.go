@@ -19,9 +19,9 @@ package sync
 import ctrlruntimeclient "sigs.k8s.io/controller-runtime/pkg/client"
 
 const (
-	// deletionFinalizer is the finalizer put on remote objects to prevent
-	// them from being deleted before the local objects can be cleaned up.
-	deletionFinalizer = "syncagent.kcp.io/cleanup"
+	// legacyDeletionFinalizer is the finalizer that was shared by all agents before
+	// each agent got its own, see cleanupFinalizer.
+	legacyDeletionFinalizer = "syncagent.kcp.io/cleanup"
 
 	// The following 4 labels/annotations are put on local objects to link them to their
 	// origin remote objects. Note that the cluster *path* label is optional and

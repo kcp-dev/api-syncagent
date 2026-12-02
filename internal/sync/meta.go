@@ -59,15 +59,20 @@ func ensureAnnotations(obj metav1.Object, desiredAnnotations map[string]string) 
 	obj.SetAnnotations(annotations)
 }
 
+func cleanupFinalizer(agentName string) string {
+	return legacyDeletionFinalizer + "-" + crypto.ShortHash(agentName)
+}
+
 func ensureFinalizer(ctx context.Context, log *zap.SugaredLogger, client ctrlruntimeclient.Client, obj *unstructured.Unstructured, finalizer string) (updated bool, err error) {
 	finalizers := sets.New(obj.GetFinalizers()...)
-	if finalizers.Has(deletionFinalizer) {
+	if finalizers.Has(finalizer) {
 		return false, nil
 	}
 
 	original := obj.DeepCopy()
 
-	finalizers.Insert(deletionFinalizer)
+	finalizers.Insert(finalizer)
+	finalizers.Delete(legacyDeletionFinalizer)
 	obj.SetFinalizers(sets.List(finalizers))
 
 	log.Debugw("Adding finalizer…", "on", newObjectKey(obj, "", logicalcluster.None), "finalizer", finalizer)
@@ -78,18 +83,18 @@ func ensureFinalizer(ctx context.Context, log *zap.SugaredLogger, client ctrlrun
 	return true, nil
 }
 
-func removeFinalizer(ctx context.Context, log *zap.SugaredLogger, client ctrlruntimeclient.Client, obj *unstructured.Unstructured, finalizer string) (updated bool, err error) {
+func removeFinalizers(ctx context.Context, log *zap.SugaredLogger, client ctrlruntimeclient.Client, obj *unstructured.Unstructured, toRemove ...string) (updated bool, err error) {
 	finalizers := sets.New(obj.GetFinalizers()...)
-	if !finalizers.Has(deletionFinalizer) {
+	if !finalizers.HasAny(toRemove...) {
 		return false, nil
 	}
 
 	original := obj.DeepCopy()
 
-	finalizers.Delete(deletionFinalizer)
+	finalizers.Delete(toRemove...)
 	obj.SetFinalizers(sets.List(finalizers))
 
-	log.Debugw("Removing finalizer…", "on", newObjectKey(obj, "", logicalcluster.None), "finalizer", finalizer)
+	log.Debugw("Removing finalizers…", "on", newObjectKey(obj, "", logicalcluster.None), "finalizers", toRemove)
 	if err := client.Patch(ctx, obj, ctrlruntimeclient.MergeFrom(original)); err != nil {
 		return false, err
 	}

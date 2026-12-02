@@ -187,6 +187,7 @@ func (s *ResourceSyncer) processRelatedResource(ctx context.Context, log *zap.Su
 			// want to force the deletion, so we ignore the related object's origin (it was taken into
 			// account when defining forceDelete).
 			blockSourceDeletion: forceDelete || relRes.Origin == syncagentv1alpha1.RelatedResourceOriginKcp,
+			finalizer:           cleanupFinalizer(s.agentName),
 			// apply mutation rules configured for the related resource
 			mutator: s.relatedMutators[relRes.Identifier],
 			// we never want to store sync-related metadata inside kcp

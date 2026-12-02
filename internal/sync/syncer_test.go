@@ -140,6 +140,8 @@ func newUnstructured(obj runtime.Object, modifiers ...func(*unstructured.Unstruc
 	return unstructuredObj
 }
 
+var testFinalizer = cleanupFinalizer("textor-the-doctor")
+
 func TestSyncerProcessingSingleResourceWithoutStatus(t *testing.T) {
 	type testcase struct {
 		name                 string
@@ -189,7 +191,7 @@ func TestSyncerProcessingSingleResourceWithoutStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 					},
 				},
 				Spec: dummyv1alpha1.ThingSpec{
@@ -218,7 +220,7 @@ func TestSyncerProcessingSingleResourceWithoutStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 					},
 				},
 				Spec: dummyv1alpha1.ThingSpec{
@@ -267,7 +269,7 @@ func TestSyncerProcessingSingleResourceWithoutStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 					},
 				},
 				Spec: dummyv1alpha1.ThingSpec{
@@ -305,7 +307,7 @@ func TestSyncerProcessingSingleResourceWithoutStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 					},
 				},
 				Spec: dummyv1alpha1.ThingSpec{
@@ -326,7 +328,7 @@ func TestSyncerProcessingSingleResourceWithoutStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 					},
 				},
 				Spec: dummyv1alpha1.ThingSpec{
@@ -364,7 +366,7 @@ func TestSyncerProcessingSingleResourceWithoutStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 					},
 				},
 				Spec: dummyv1alpha1.ThingSpec{
@@ -393,7 +395,7 @@ func TestSyncerProcessingSingleResourceWithoutStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 					},
 				},
 				Spec: dummyv1alpha1.ThingSpec{
@@ -431,7 +433,7 @@ func TestSyncerProcessingSingleResourceWithoutStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 					},
 				},
 				Spec: dummyv1alpha1.ThingSpec{
@@ -460,7 +462,7 @@ func TestSyncerProcessingSingleResourceWithoutStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 					},
 				},
 				Spec: dummyv1alpha1.ThingSpec{
@@ -498,7 +500,7 @@ func TestSyncerProcessingSingleResourceWithoutStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 					},
 					Annotations: map[string]string{
 						deletionPropagationPolicyAnnotation: deletionPropagationForeground,
@@ -539,7 +541,7 @@ func TestSyncerProcessingSingleResourceWithoutStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 					},
 					// syncer does not strip remote objects of bad metadata, so it remains
 					Annotations: map[string]string{
@@ -593,7 +595,7 @@ func TestSyncerProcessingSingleResourceWithoutStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 					},
 				},
 				Spec: dummyv1alpha1.ThingSpec{
@@ -619,7 +621,7 @@ func TestSyncerProcessingSingleResourceWithoutStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 					},
 				},
 				Spec: dummyv1alpha1.ThingSpec{
@@ -658,7 +660,7 @@ func TestSyncerProcessingSingleResourceWithoutStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 					},
 				},
 				Spec: dummyv1alpha1.ThingSpec{
@@ -688,7 +690,7 @@ func TestSyncerProcessingSingleResourceWithoutStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 					},
 				},
 				Spec: dummyv1alpha1.ThingSpec{
@@ -731,7 +733,7 @@ func TestSyncerProcessingSingleResourceWithoutStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 					},
 					DeletionTimestamp: &nonEmptyTime, // here we trigger the deletion process
 				},
@@ -764,7 +766,7 @@ func TestSyncerProcessingSingleResourceWithoutStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 					},
 					DeletionTimestamp: &nonEmptyTime,
 				},
@@ -807,7 +809,7 @@ func TestSyncerProcessingSingleResourceWithoutStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 						"prevent-object-from-disappearing",
 					},
 					DeletionTimestamp: &nonEmptyTime,
@@ -847,7 +849,7 @@ func TestSyncerProcessingSingleResourceWithoutStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 					},
 				},
 				Spec: dummyv1alpha1.ThingSpec{
@@ -877,7 +879,7 @@ func TestSyncerProcessingSingleResourceWithoutStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 					},
 				},
 				Spec: dummyv1alpha1.ThingSpec{
@@ -1070,7 +1072,7 @@ func TestSyncerProcessingSingleResourceWithStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 					},
 				},
 				Spec: dummyv1alpha1.ThingSpec{
@@ -1105,7 +1107,7 @@ func TestSyncerProcessingSingleResourceWithStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 					},
 				},
 				Spec: dummyv1alpha1.ThingSpec{
@@ -1149,7 +1151,7 @@ func TestSyncerProcessingSingleResourceWithStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 					},
 				},
 				Spec: dummyv1alpha1.ThingSpec{
@@ -1181,7 +1183,7 @@ func TestSyncerProcessingSingleResourceWithStatus(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Name: "my-test-thing",
 					Finalizers: []string{
-						deletionFinalizer,
+						testFinalizer,
 					},
 				},
 				Spec: dummyv1alpha1.ThingSpec{

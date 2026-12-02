@@ -224,6 +224,7 @@ func (s *ResourceSyncer) Process(ctx context.Context, remoteObj *unstructured.Un
 		// perform cleanup on the service cluster side when the source object
 		// in kcp is deleted
 		blockSourceDeletion: true,
+		finalizer:           cleanupFinalizer(s.agentName),
 		// Apply the service-cluster deletion policy specified on the kcp source.
 		deletionPropagationPolicy: deletionPolicy,
 		// use the configured mutations from the PublishedResource
