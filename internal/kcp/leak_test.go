@@ -35,15 +35,27 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/cache"
 	ctrlruntimeclient "sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/cluster"
+	"sigs.k8s.io/controller-runtime/pkg/config"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 	"sigs.k8s.io/controller-runtime/pkg/source"
 	mccontroller "sigs.k8s.io/multicluster-runtime/pkg/controller"
 	mchandler "sigs.k8s.io/multicluster-runtime/pkg/handler"
+	mcmanager "sigs.k8s.io/multicluster-runtime/pkg/manager"
 	mcreconcile "sigs.k8s.io/multicluster-runtime/pkg/reconcile"
 	mcsource "sigs.k8s.io/multicluster-runtime/pkg/source"
 )
+
+// stubMCManager satisfies mcmanager.Manager just enough for mccontroller.NewUnmanaged,
+// which since multicluster-runtime v0.25 reads the manager's controller options.
+type stubMCManager struct {
+	mcmanager.Manager
+}
+
+func (stubMCManager) GetControllerOptions() config.Controller {
+	return config.Controller{}
+}
 
 type fakeCache struct {
 	cache.Cache
@@ -103,7 +115,7 @@ func TestStoppedControllersDoNotLeak(t *testing.T) {
 	startAndStop := func() {
 		reconciled := make(chan string, 10)
 
-		c, err := mccontroller.NewUnmanaged("leak-test", nil, mccontroller.Options{
+		c, err := mccontroller.NewUnmanaged("leak-test", stubMCManager{}, mccontroller.Options{
 			Reconciler: mcreconcile.Func(func(_ context.Context, req mcreconcile.Request) (reconcile.Result, error) {
 				reconciled <- string(req.ClusterName)
 				return reconcile.Result{}, nil
