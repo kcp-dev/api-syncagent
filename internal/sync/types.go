@@ -71,6 +71,8 @@ const (
 	relatedOwnerLabel      = "syncagent.kcp.io/related-owner"
 	relatedIdentifierLabel = "syncagent.kcp.io/related-identifier"
 
+	relatedOwnerKeyPrefix = "syncagent.kcp.io/related-owner-"
+
 	relatedPrimaryNamespaceAnnotation = "syncagent.kcp.io/related-primary-namespace"
 	relatedPrimaryNameAnnotation      = "syncagent.kcp.io/related-primary-name"
 )

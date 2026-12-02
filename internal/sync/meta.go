@@ -18,6 +18,7 @@ package sync
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 
 	"go.uber.org/zap"
@@ -29,6 +30,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/sets"
 	ctrlruntimeclient "sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -195,6 +197,33 @@ func relatedCopyLabels(primary ctrlruntimeclient.Object, clusterName logicalclus
 // namespace is never empty).
 func relatedOwnerHash(clusterName logicalcluster.Name, publishedResourceName, namespace, name string) string {
 	return crypto.Hash(strings.Join([]string{string(clusterName), publishedResourceName, namespace, name}, "\x00"))
+}
+
+func relatedOwnerKey(clusterName logicalcluster.Name, publishedResourceName, namespace, name, identifier string) string {
+	return relatedOwnerKeyPrefix + crypto.Hash(strings.Join([]string{string(clusterName), publishedResourceName, namespace, name, identifier}, "\x00"))
+}
+
+func hasOtherRelatedOwners(obj metav1.Object, ownerKey string) bool {
+	for key := range obj.GetLabels() {
+		if key != ownerKey && strings.HasPrefix(key, relatedOwnerKeyPrefix) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func patchLabel(ctx context.Context, client ctrlruntimeclient.Client, obj *unstructured.Unstructured, key string, value *string) error {
+	patch, err := json.Marshal(map[string]any{
+		"metadata": map[string]any{
+			"labels": map[string]*string{key: value},
+		},
+	})
+	if err != nil {
+		return err
+	}
+
+	return client.Patch(ctx, obj, ctrlruntimeclient.RawPatch(types.MergePatchType, patch))
 }
 
 // relatedCopyAnnotations builds the human-facing provenance annotations (plaintext primary

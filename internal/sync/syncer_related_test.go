@@ -229,6 +229,7 @@ func TestPruneRelatedCopies(t *testing.T) {
 
 	secretGVK := schema.GroupVersionKind{Version: "v1", Kind: "Secret"}
 	selector := relatedCopySelector(primary, clusterName, publishedRes, identifier, agentName)
+	ownerKey := relatedOwnerKey(clusterName, publishedRes, primary.GetNamespace(), primary.GetName(), identifier)
 
 	// makeCopy builds a Secret carrying the provenance labels for the given identifier (so it is only
 	// in scope for that identifier's selector), optionally with a finalizer.
@@ -268,7 +269,7 @@ func TestPruneRelatedCopies(t *testing.T) {
 		client := buildFakeClient(keepMe, pruneMe, foreign)
 
 		keep := sets.New(relatedCopyKey("default", "keep-me"))
-		requeue, err := (&ResourceSyncer{}).pruneRelatedCopies(t.Context(), log, syncSide{client: client}, primary, secretGVK, selector, keep, nil, false)
+		requeue, err := (&ResourceSyncer{}).pruneRelatedCopies(t.Context(), log, syncSide{client: client}, primary, secretGVK, selector, ownerKey, keep, nil, false)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -293,7 +294,7 @@ func TestPruneRelatedCopies(t *testing.T) {
 		b := makeCopy("copy-b", "default", identifier, false)
 		client := buildFakeClient(a, b, foreign)
 
-		requeue, err := (&ResourceSyncer{}).pruneRelatedCopies(t.Context(), log, syncSide{client: client}, primary, secretGVK, selector, nil, nil, true)
+		requeue, err := (&ResourceSyncer{}).pruneRelatedCopies(t.Context(), log, syncSide{client: client}, primary, secretGVK, selector, ownerKey, nil, nil, true)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -313,7 +314,7 @@ func TestPruneRelatedCopies(t *testing.T) {
 	t.Run("empty match set is a no-op", func(t *testing.T) {
 		client := buildFakeClient(foreign)
 
-		requeue, err := (&ResourceSyncer{}).pruneRelatedCopies(t.Context(), log, syncSide{client: client}, primary, secretGVK, selector, nil, nil, true)
+		requeue, err := (&ResourceSyncer{}).pruneRelatedCopies(t.Context(), log, syncSide{client: client}, primary, secretGVK, selector, ownerKey, nil, nil, true)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -335,7 +336,7 @@ func TestPruneRelatedCopies(t *testing.T) {
 			t.Fatalf("failed to start deletion: %v", err)
 		}
 
-		requeue, err := (&ResourceSyncer{}).pruneRelatedCopies(t.Context(), log, syncSide{client: client}, primary, secretGVK, selector, nil, nil, true)
+		requeue, err := (&ResourceSyncer{}).pruneRelatedCopies(t.Context(), log, syncSide{client: client}, primary, secretGVK, selector, ownerKey, nil, nil, true)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -374,6 +375,7 @@ func TestPruneRelatedCopies(t *testing.T) {
 			primary,
 			secretGVK,
 			selector,
+			ownerKey,
 			nil,
 			policies,
 			true,
@@ -708,5 +710,70 @@ func TestTemplateLabelSelectorIsNotSharedBetweenPrimaries(t *testing.T) {
 		if got.MatchLabels["claim-namespace"] != ns {
 			t.Fatalf("primary in %s got selector %v", ns, got.MatchLabels)
 		}
+	}
+}
+
+func TestPruneRelatedCopiesSharedWithOtherPrimaries(t *testing.T) {
+	const (
+		clusterName  = logicalcluster.Name("cluster-a")
+		publishedRes = "pr-a"
+		identifier   = "credentials"
+		agentName    = "agent-1"
+	)
+
+	primary := &unstructured.Unstructured{}
+	primary.SetAPIVersion("v1")
+	primary.SetKind("ConfigMap")
+	primary.SetName("my-primary")
+	primary.SetNamespace("default")
+
+	ownerKey := relatedOwnerKey(clusterName, publishedRes, primary.GetNamespace(), primary.GetName(), identifier)
+	otherOwnerKey := relatedOwnerKey(clusterName, publishedRes, primary.GetNamespace(), "other-primary", identifier)
+
+	makeCopy := func(name string, labels map[string]string) *unstructured.Unstructured {
+		return newUnstructured(&corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "default", Labels: labels}})
+	}
+
+	shared := makeCopy("shared-copy", map[string]string{ownerKey: "true", otherOwnerKey: "true"})
+	owned := makeCopy("owned-copy", map[string]string{ownerKey: "true"})
+	foreign := makeCopy("foreign-copy", map[string]string{otherOwnerKey: "true"})
+	client := buildFakeClient(shared, owned, foreign)
+
+	selector := relatedCopySelector(primary, clusterName, publishedRes, identifier, agentName)
+	secretGVK := schema.GroupVersionKind{Version: "v1", Kind: "Secret"}
+
+	if _, err := (&ResourceSyncer{}).pruneRelatedCopies(t.Context(), zap.NewNop().Sugar(), syncSide{client: client}, primary, secretGVK, selector, ownerKey, nil, nil, true); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	list := &corev1.SecretList{}
+	if err := client.List(t.Context(), list); err != nil {
+		t.Fatalf("failed to list secrets: %v", err)
+	}
+
+	remaining := map[string]map[string]string{}
+	for _, item := range list.Items {
+		remaining[item.Name] = item.Labels
+	}
+
+	if _, ok := remaining["owned-copy"]; ok {
+		t.Error("copy found by its owner label was not deleted")
+	}
+
+	if _, ok := remaining["foreign-copy"]; !ok {
+		t.Error("copy of another primary must not be deleted")
+	}
+
+	sharedLabels, ok := remaining["shared-copy"]
+	if !ok {
+		t.Fatal("copy still used by another primary must not be deleted")
+	}
+
+	if _, ok := sharedLabels[ownerKey]; ok {
+		t.Error("own owner label was not removed from the shared copy")
+	}
+
+	if _, ok := sharedLabels[otherOwnerKey]; !ok {
+		t.Error("owner label of the other primary must be kept")
 	}
 }

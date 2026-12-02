@@ -67,6 +67,7 @@ type objectSyncer struct {
 	// destAnnotations are additional annotations stamped onto the destination object on every
 	// apply; the human-facing counterpart to destLabels.
 	destAnnotations map[string]string
+	relatedOwnerKey string
 	// optional mutations for both directions of the sync
 	mutator mutation.Mutator
 	// stateStore is capable of remembering the state of a Kubernetes object
@@ -160,6 +161,15 @@ func (s *objectSyncer) Sync(ctx context.Context, log *zap.SugaredLogger, source,
 			return false, nil
 		}
 
+		ownerCheck := dest
+		if ownerCheck.object == nil {
+			ownerCheck = newDest
+		}
+
+		if err := s.ensureRelatedOwner(ctx, log, ownerCheck); err != nil {
+			return false, err
+		}
+
 		// Status is removed from the SSA payload and must be synchronized through
 		// the status subresource separately.
 		if err := s.syncObjectStatusForward(ctx, log, source, newDest); err != nil {
@@ -195,6 +205,10 @@ func (s *objectSyncer) Sync(ctx context.Context, log *zap.SugaredLogger, source,
 	// and Server-Side Apply paths, the client-side-merge update path below never stamps them, so a
 	// copy that already existed when the user opted into a pruning cleanupPolicy would otherwise never
 	// be enumerated for pruning. Requeue after a restamp so the content sync runs on the next pass.
+	if err := s.ensureRelatedOwner(ctx, log, dest); err != nil {
+		return false, err
+	}
+
 	restamped, err := s.ensureDestMetadataPersisted(ctx, log, dest)
 	if err != nil {
 		return false, fmt.Errorf("failed to ensure destination metadata: %w", err)
@@ -633,6 +647,10 @@ func (s *objectSyncer) handleDeletion(ctx context.Context, log *zap.SugaredLogge
 		return false, nil
 	}
 
+	if s.relatedOwnerKey != "" && source.object.GetDeletionTimestamp() == nil && dest.object != nil && hasOtherRelatedOwners(dest.object, s.relatedOwnerKey) {
+		return false, s.releaseRelatedOwner(ctx, log, dest)
+	}
+
 	// if the destination object still exists, delete it and wait for it to be cleaned up
 	if dest.object != nil {
 		if dest.object.GetDeletionTimestamp() == nil {
@@ -664,6 +682,39 @@ func (s *objectSyncer) handleDeletion(ctx context.Context, log *zap.SugaredLogge
 	}
 
 	return updated, nil
+}
+
+func (s *objectSyncer) ensureRelatedOwner(ctx context.Context, log *zap.SugaredLogger, dest syncSide) error {
+	if s.relatedOwnerKey == "" || dest.object == nil {
+		return nil
+	}
+
+	if _, ok := dest.object.GetLabels()[s.relatedOwnerKey]; ok {
+		return nil
+	}
+
+	log.Debugw("Adding related owner label…", "dest-object", newObjectKey(dest.object, dest.clusterName, logicalcluster.None), "label", s.relatedOwnerKey)
+
+	value := "true"
+	if err := patchLabel(ctx, dest.client, dest.object, s.relatedOwnerKey, &value); err != nil {
+		return fmt.Errorf("failed to add related owner label: %w", err)
+	}
+
+	return nil
+}
+
+func (s *objectSyncer) releaseRelatedOwner(ctx context.Context, log *zap.SugaredLogger, dest syncSide) error {
+	if _, ok := dest.object.GetLabels()[s.relatedOwnerKey]; !ok {
+		return nil
+	}
+
+	log.Debugw("Destination object is still used by other primary objects, removing related owner label…", "dest-object", newObjectKey(dest.object, dest.clusterName, logicalcluster.None), "label", s.relatedOwnerKey)
+
+	if err := patchLabel(ctx, dest.client, dest.object, s.relatedOwnerKey, nil); err != nil {
+		return fmt.Errorf("failed to remove related owner label: %w", err)
+	}
+
+	return nil
 }
 
 func (s *objectSyncer) removeSubresources(obj *unstructured.Unstructured) *unstructured.Unstructured {
