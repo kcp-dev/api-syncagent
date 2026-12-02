@@ -233,7 +233,7 @@ presubmits:
             - hack/ci/run-e2e-tests.sh
           env:
             - name: KCP_VERSION
-              value: "0.33.6"
+              value: "0.33.7"
             # kcp state (etcd included) lives on the RAM-backed kcp-data volume
             # so etcd is not stalled by node disk contention. Use a subdirectory:
             # the script rm -rf's it, which fails on the mount point itself.
