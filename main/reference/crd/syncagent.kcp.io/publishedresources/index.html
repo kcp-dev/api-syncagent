@@ -2150,6 +2150,10 @@ If left empty, the default value is:</p>
 <p>This guarantees unique names as long as the cluster name is used for the local namespace
 (the default unless configured otherwise).</p>
 
+<p>For cluster-scoped objects, which have no namespace, the default value is:</p>
+
+<p>&rdquo;{{ .ClusterName | sha3short }}-{{ .Object.metadata.name | sha3short }}&rdquo;</p>
+
 <p>This value is a Go template, see the documentation for the available variables and functions.</p>
 
 <p>Alternatively (but deprecated), this value can be a simple string using one of the following
