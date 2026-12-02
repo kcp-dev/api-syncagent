@@ -63,17 +63,21 @@ func (m testManager) GetCache() cache.Cache               { return m.cache }
 
 type testCache struct {
 	cache.Cache
-	calls atomic.Int32
+	calls   atomic.Int32
+	added   atomic.Int32
+	removed atomic.Int32
 }
 
 func (c *testCache) GetInformer(context.Context, ctrlruntimeclient.Object, ...cache.InformerGetOption) (cache.Informer, error) {
 	c.calls.Add(1)
-	return testInformer{fail: c.calls.Load() == 1}, nil
+	return testInformer{fail: c.calls.Load() == 1, added: &c.added, removed: &c.removed}, nil
 }
 
 type testInformer struct {
 	cache.Informer
-	fail bool
+	fail    bool
+	added   *atomic.Int32
+	removed *atomic.Int32
 }
 
 func (c *testCache) WaitForCacheSync(context.Context) bool { return true }
@@ -88,7 +92,13 @@ func (i testInformer) AddEventHandlerWithOptions(toolscache.ResourceEventHandler
 	if i.fail {
 		return nil, errors.New("injected source startup failure")
 	}
+	i.added.Add(1)
 	return syncedRegistration{}, nil
+}
+
+func (i testInformer) RemoveEventHandler(toolscache.ResourceEventHandlerRegistration) error {
+	i.removed.Add(1)
+	return nil
 }
 
 func newDiscoveryServer(t *testing.T) *httptest.Server {
@@ -210,6 +220,13 @@ func TestSyncControllerRecovery(t *testing.T) {
 	case <-r.syncControllers[ctrlruntimeclient.ObjectKeyFromObject(pr)].done:
 	case <-time.After(5 * time.Second):
 		t.Fatal("replacement did not stop")
+	}
+	deadline = time.Now().Add(5 * time.Second)
+	for c.added.Load() == 0 || c.removed.Load() != c.added.Load() {
+		if time.Now().After(deadline) {
+			t.Fatalf("expected all %d local event handlers to be removed, got %d", c.added.Load(), c.removed.Load())
+		}
+		time.Sleep(time.Millisecond)
 	}
 }
 
