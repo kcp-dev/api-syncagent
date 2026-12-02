@@ -52,42 +52,56 @@ type secretScope struct {
 	mapper     meta.RESTMapper
 }
 
-// isSecret reports whether obj is a Secret or a list of Secrets. Like the client, it removes the
-// List suffix of a list kind.
-func (s *secretScope) isSecret(obj runtime.Object) (bool, error) {
+// isSecret reports whether obj, used in a List call (list) or in a call for one object, is for
+// Secrets.
+func (s *secretScope) isSecret(obj runtime.Object, list bool) (bool, error) {
 	gvk, err := apiutil.GVKForObject(obj, s.scheme)
 	if err != nil {
 		return false, err
 	}
 
-	if meta.IsListType(obj) {
-		gvk.Kind = strings.TrimSuffix(gvk.Kind, "List")
-	}
-
-	return s.isSecretKind(gvk)
+	return s.isSecretKind(gvk, list)
 }
 
-// isSecretKind resolves the kind with the RESTMapper of the client, so every kind that the client
-// sends to the Secrets resource is found. Only the kind Secret is accepted for Secrets; another
-// spelling returns errSecretKindAlias. A kind that cannot be mapped returns the mapping error,
-// which the client would also return.
-func (s *secretScope) isSecretKind(gvk schema.GroupVersionKind) (bool, error) {
+// isSecretKind accepts only the canonical kinds for Secrets: Secret for one object and SecretList
+// for a List call. Every other kind that could reach the Secrets resource returns
+// errSecretKindAlias. The client removes a List suffix when the object has list shape and caches
+// the result by kind, so both the kind and the kind without the suffix are resolved with the
+// client's RESTMapper, independent of the object's shape. This covers aliases such as the
+// lowercase "secret" from discovery.
+func (s *secretScope) isSecretKind(gvk schema.GroupVersionKind, list bool) (bool, error) {
 	if gvk.Group != "" {
 		// the RESTMapper keeps the group, so only the core group has Secrets
 		return false, nil
 	}
 
-	if gvk.Version == "v1" && gvk.Kind == "Secret" {
+	canonical := "Secret"
+	if list {
+		canonical = "SecretList"
+	}
+
+	if gvk.Version == "v1" && gvk.Kind == canonical {
 		return true, nil
 	}
 
-	mapping, err := s.mapper.RESTMapping(gvk.GroupKind(), gvk.Version)
-	if err != nil {
-		return false, err
+	kinds := []string{gvk.Kind}
+	if itemKind, ok := strings.CutSuffix(gvk.Kind, "List"); ok {
+		kinds = append(kinds, itemKind)
 	}
 
-	if mapping.Resource.GroupResource() == secretsResource {
-		return false, fmt.Errorf("kind %q: %w", gvk.Kind, errSecretKindAlias)
+	for _, kind := range kinds {
+		mapping, err := s.mapper.RESTMapping(schema.GroupKind{Kind: kind}, gvk.Version)
+		if meta.IsNoMatchError(err) {
+			continue
+		}
+
+		if err != nil {
+			return false, err
+		}
+
+		if mapping.Resource.GroupResource() == secretsResource {
+			return false, fmt.Errorf("kind %q: %w", gvk.Kind, errSecretKindAlias)
+		}
 	}
 
 	return false, nil
@@ -123,7 +137,7 @@ type secretScopedClient struct {
 }
 
 func (c *secretScopedClient) Get(ctx context.Context, key ctrlruntimeclient.ObjectKey, obj ctrlruntimeclient.Object, opts ...ctrlruntimeclient.GetOption) error {
-	isSecret, err := c.scope.isSecret(obj)
+	isSecret, err := c.scope.isSecret(obj, false)
 	if err != nil {
 		return err
 	}
@@ -142,7 +156,7 @@ func (c *secretScopedClient) Get(ctx context.Context, key ctrlruntimeclient.Obje
 // List of Secrets without a namespace returns the Secrets of all --secret-namespaces, because the
 // cache holds only these.
 func (c *secretScopedClient) List(ctx context.Context, list ctrlruntimeclient.ObjectList, opts ...ctrlruntimeclient.ListOption) error {
-	isSecret, err := c.scope.isSecret(list)
+	isSecret, err := c.scope.isSecret(list, true)
 	if err != nil {
 		return err
 	}
@@ -161,7 +175,7 @@ func (c *secretScopedClient) List(ctx context.Context, list ctrlruntimeclient.Ob
 }
 
 func (c *secretScopedClient) checkWrite(obj ctrlruntimeclient.Object) error {
-	isSecret, err := c.scope.isSecret(obj)
+	isSecret, err := c.scope.isSecret(obj, false)
 	if err != nil {
 		return err
 	}
@@ -206,7 +220,7 @@ func (c *secretScopedClient) Delete(ctx context.Context, obj ctrlruntimeclient.O
 }
 
 func (c *secretScopedClient) DeleteAllOf(ctx context.Context, obj ctrlruntimeclient.Object, opts ...ctrlruntimeclient.DeleteAllOfOption) error {
-	isSecret, err := c.scope.isSecret(obj)
+	isSecret, err := c.scope.isSecret(obj, false)
 	if err != nil {
 		return err
 	}
@@ -245,7 +259,7 @@ func (s *secretScope) checkApply(obj runtime.ApplyConfiguration) error {
 		return err
 	}
 
-	isSecret, err := s.isSecretKind(gv.WithKind(kind))
+	isSecret, err := s.isSecretKind(gv.WithKind(kind), false)
 	if err != nil {
 		return err
 	}
@@ -358,7 +372,7 @@ type secretScopedReader struct {
 }
 
 func (r *secretScopedReader) Get(ctx context.Context, key ctrlruntimeclient.ObjectKey, obj ctrlruntimeclient.Object, opts ...ctrlruntimeclient.GetOption) error {
-	isSecret, err := r.scope.isSecret(obj)
+	isSecret, err := r.scope.isSecret(obj, false)
 	if err != nil {
 		return err
 	}
@@ -373,7 +387,7 @@ func (r *secretScopedReader) Get(ctx context.Context, key ctrlruntimeclient.Obje
 }
 
 func (r *secretScopedReader) List(ctx context.Context, list ctrlruntimeclient.ObjectList, opts ...ctrlruntimeclient.ListOption) error {
-	isSecret, err := r.scope.isSecret(list)
+	isSecret, err := r.scope.isSecret(list, true)
 	if err != nil {
 		return err
 	}

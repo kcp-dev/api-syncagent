@@ -419,7 +419,28 @@ func TestSecretScopedClientRejectsSecretKindAliases(t *testing.T) {
 	defer cancel()
 
 	client, reader := newScopedClients(ctx, t, server)
+
+	// warm the client's resource cache with the canonical kinds first
+	if err := client.List(ctx, unstructuredSecretList()); err != nil {
+		t.Fatalf("Failed to list Secrets: %v", err)
+	}
+
+	if err := reader.List(ctx, unstructuredSecretList()); err != nil {
+		t.Fatalf("Failed to list Secrets: %v", err)
+	}
+
 	server.reset()
+
+	// a single object with a list kind and list shape: the client would send it to Secrets
+	listShaped := func() *unstructured.Unstructured {
+		obj := &unstructured.Unstructured{Object: map[string]any{"items": []any{}}}
+		obj.SetAPIVersion("v1")
+		obj.SetKind("SecretList")
+		obj.SetNamespace("sample-space")
+		obj.SetName("credentials")
+
+		return obj
+	}
 
 	alias := func() *unstructured.Unstructured {
 		obj := &unstructured.Unstructured{}
@@ -448,6 +469,16 @@ func TestSecretScopedClientRejectsSecretKindAliases(t *testing.T) {
 		"status update": func() error { return client.Status().Update(ctx, alias()) },
 		"reader get":    func() error { return reader.Get(ctx, key, alias()) },
 		"reader list":   func() error { return reader.List(ctx, aliasList.DeepCopy()) },
+
+		"list kind get":    func() error { return client.Get(ctx, key, listShaped()) },
+		"list kind create": func() error { return client.Create(ctx, listShaped()) },
+		"list kind apply": func() error {
+			return client.Apply(ctx, ctrlruntimeclient.ApplyConfigurationFromUnstructured(listShaped()), ctrlruntimeclient.FieldOwner("test"))
+		},
+		"list kind status apply": func() error {
+			return client.Status().Apply(ctx, ctrlruntimeclient.ApplyConfigurationFromUnstructured(listShaped()), &ctrlruntimeclient.SubResourceApplyOptions{})
+		},
+		"list kind reader get": func() error { return reader.Get(ctx, key, listShaped()) },
 	}
 
 	for name, call := range calls {
