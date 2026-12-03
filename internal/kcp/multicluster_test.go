@@ -150,7 +150,7 @@ func TestEngageWhileControllerIsStopping(t *testing.T) {
 	reconciling := make(chan struct{}, 10)
 	release := make(chan struct{})
 
-	c, err := mccontroller.NewUnmanaged("stopping", stubMCManager{},mccontroller.Options{
+	c, err := mccontroller.NewUnmanaged("stopping", stubMCManager{}, mccontroller.Options{
 		Reconciler: mcreconcile.Func(func(context.Context, mcreconcile.Request) (reconcile.Result, error) {
 			reconciling <- struct{}{}
 			<-release // keeps Start() from returning after the controller is stopped
