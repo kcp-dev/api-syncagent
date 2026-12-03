@@ -45,6 +45,8 @@ import (
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 	ctrlruntime "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/cache"
+	ctrlruntimeclient "sigs.k8s.io/controller-runtime/pkg/client"
 	ctrlruntimelog "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/manager"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
@@ -61,6 +63,7 @@ func main() {
 	// ctrl-runtime will have added its --kubeconfig to Go's flag set
 	pflag.CommandLine.AddGoFlagSet(flag.CommandLine)
 	pflag.Parse()
+	opts.RecordParsedFlags(pflag.CommandLine)
 
 	if err := opts.Validate(); err != nil {
 		golog.Fatalf("Invalid command line: %v", err)
@@ -207,7 +210,11 @@ func run(ctx context.Context, log *zap.SugaredLogger, opts *Options) error {
 }
 
 func setupLocalManager(ctx context.Context, opts *Options) (manager.Manager, error) {
-	scheme := runtime.NewScheme()
+	scheme, err := newLocalScheme()
+	if err != nil {
+		return nil, err
+	}
+
 	restConfig := ctrlruntime.GetConfigOrDie()
 
 	if opts.KubeconfigHostOverride != "" {
@@ -224,6 +231,7 @@ func setupLocalManager(ctx context.Context, opts *Options) (manager.Manager, err
 
 	mgr, err := manager.New(restConfig, manager.Options{
 		Scheme: scheme,
+		Cache:  newLocalCacheOptions(opts),
 		BaseContext: func() context.Context {
 			return ctx
 		},
@@ -237,6 +245,17 @@ func setupLocalManager(ctx context.Context, opts *Options) (manager.Manager, err
 		return nil, err
 	}
 
+	if len(opts.SecretNamespaces) == 0 {
+		return mgr, nil
+	}
+
+	// Serve every Secret read from the allowed namespaces only, including unstructured and live reads.
+	return newSecretScopedManager(mgr, secretCacheNamespaces(opts)), nil
+}
+
+func newLocalScheme() (*runtime.Scheme, error) {
+	scheme := runtime.NewScheme()
+
 	if err := corev1.AddToScheme(scheme); err != nil {
 		return nil, fmt.Errorf("failed to register local scheme %s: %w", corev1.SchemeGroupVersion, err)
 	}
@@ -249,7 +268,34 @@ func setupLocalManager(ctx context.Context, opts *Options) (manager.Manager, err
 		return nil, fmt.Errorf("failed to register local scheme %s: %w", syncagentv1alpha1.SchemeGroupVersion, err)
 	}
 
-	return mgr, nil
+	return scheme, nil
+}
+
+// newLocalCacheOptions returns the cache options for the local service cluster. When
+// --secret-namespaces is given, Secrets are only cached in those namespaces and in the
+// agent's own namespace, so that namespace-scoped RBAC is enough to list and watch them.
+// All other resources keep using the default (cluster-wide) cache.
+func newLocalCacheOptions(opts *Options) cache.Options {
+	if len(opts.SecretNamespaces) == 0 {
+		return cache.Options{}
+	}
+
+	namespaces := map[string]cache.Config{}
+	for namespace := range secretCacheNamespaces(opts) {
+		namespaces[namespace] = cache.Config{}
+	}
+
+	return cache.Options{
+		ByObject: map[ctrlruntimeclient.Object]cache.ByObject{
+			&corev1.Secret{}: {Namespaces: namespaces},
+		},
+	}
+}
+
+// secretCacheNamespaces returns the namespaces in which the Agent reads Secrets on the service
+// cluster: --secret-namespaces and the Agent's own namespace, where it stores object state.
+func secretCacheNamespaces(opts *Options) sets.Set[string] {
+	return sets.New(opts.SecretNamespaces...).Insert(opts.Namespace)
 }
 
 func loadKubeconfig(filename string) (*rest.Config, error) {

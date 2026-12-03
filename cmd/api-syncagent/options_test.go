@@ -23,6 +23,8 @@ import (
 	"github.com/spf13/pflag"
 )
 
+const testKcpKubeconfig = "kcp.kubeconfig"
+
 func TestCacheSyncTimeoutFlag(t *testing.T) {
 	testcases := []struct {
 		name    string
@@ -56,7 +58,7 @@ func TestCacheSyncTimeoutFlag(t *testing.T) {
 			opts := NewOptions()
 			opts.Namespace = "kube-system"
 			opts.APIExportEndpointSliceRef = "example"
-			opts.KcpKubeconfig = "kcp.kubeconfig"
+			opts.KcpKubeconfig = testKcpKubeconfig
 
 			flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
 			opts.AddFlags(flags)
@@ -79,6 +81,107 @@ func TestCacheSyncTimeoutFlag(t *testing.T) {
 
 			if opts.CacheSyncTimeout != tc.want {
 				t.Fatalf("Expected cache sync timeout %v, got %v.", tc.want, opts.CacheSyncTimeout)
+			}
+		})
+	}
+}
+
+func TestValidateSecretNamespaces(t *testing.T) {
+	testcases := []struct {
+		name             string
+		secretNamespaces []string
+		valid            bool
+	}{
+		{
+			name:  "no namespaces given",
+			valid: true,
+		},
+		{
+			name:             "valid namespaces",
+			secretNamespaces: []string{"sample-space", "kcp-system"},
+			valid:            true,
+		},
+		{
+			name:             "empty namespace",
+			secretNamespaces: []string{""},
+			valid:            false,
+		},
+		{
+			name:             "invalid namespace",
+			secretNamespaces: []string{"Not_A_Namespace"},
+			valid:            false,
+		},
+	}
+
+	for _, tc := range testcases {
+		t.Run(tc.name, func(t *testing.T) {
+			opts := NewOptions()
+			opts.Namespace = "kcp-system"
+			opts.KcpKubeconfig = testKcpKubeconfig
+			opts.APIExportEndpointSliceRef = "my-endpoint-slice"
+			opts.SecretNamespaces = tc.secretNamespaces
+
+			err := opts.Validate()
+			if tc.valid && err != nil {
+				t.Fatalf("Expected options to be valid, but got error: %v", err)
+			}
+
+			if !tc.valid && err == nil {
+				t.Fatal("Expected options to be invalid, but got no error.")
+			}
+		})
+	}
+}
+
+func TestSecretNamespacesFlag(t *testing.T) {
+	testcases := []struct {
+		name  string
+		args  []string
+		valid bool
+	}{
+		{
+			name:  "flag omitted",
+			valid: true,
+		},
+		{
+			name:  "namespaces given",
+			args:  []string{"--secret-namespaces=sample-space,other-space"},
+			valid: true,
+		},
+		{
+			name:  "explicitly empty",
+			args:  []string{"--secret-namespaces="},
+			valid: false,
+		},
+		{
+			name:  "empty entry",
+			args:  []string{"--secret-namespaces=sample-space,"},
+			valid: false,
+		},
+	}
+
+	for _, tc := range testcases {
+		t.Run(tc.name, func(t *testing.T) {
+			opts := NewOptions()
+			flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
+			opts.AddFlags(flags)
+
+			if err := flags.Parse(tc.args); err != nil {
+				t.Fatalf("Failed to parse flags: %v", err)
+			}
+
+			opts.RecordParsedFlags(flags)
+			opts.Namespace = "kcp-system"
+			opts.KcpKubeconfig = testKcpKubeconfig
+			opts.APIExportEndpointSliceRef = "my-endpoint-slice"
+
+			err := opts.Validate()
+			if tc.valid && err != nil {
+				t.Fatalf("Expected options to be valid, but got error: %v", err)
+			}
+
+			if !tc.valid && err == nil {
+				t.Fatal("Expected options to be invalid, but got no error.")
 			}
 		})
 	}
