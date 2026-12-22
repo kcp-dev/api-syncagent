@@ -137,6 +137,12 @@ func (s *ResourceSyncer) processRelatedResource(ctx context.Context, log *zap.Su
 		destObject.SetKind(projectedGVK.Kind)
 
 		if err = dest.client.Get(ctx, resolved.destination, destObject); err != nil {
+			// Only a missing object is absent. Any other error (for example a forbidden or
+			// out-of-scope read) must not make the Agent create the object again or skip its cleanup.
+			if !apierrors.IsNotFound(err) {
+				return false, fmt.Errorf("failed to get related destination object: %w", err)
+			}
+
 			destObject = nil
 		}
 
