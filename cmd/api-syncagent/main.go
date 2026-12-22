@@ -63,7 +63,6 @@ func main() {
 	// ctrl-runtime will have added its --kubeconfig to Go's flag set
 	pflag.CommandLine.AddGoFlagSet(flag.CommandLine)
 	pflag.Parse()
-	opts.RecordParsedFlags(pflag.CommandLine)
 
 	if err := opts.Validate(); err != nil {
 		golog.Fatalf("Invalid command line: %v", err)

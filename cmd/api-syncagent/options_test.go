@@ -97,6 +97,11 @@ func TestValidateSecretNamespaces(t *testing.T) {
 			valid: true,
 		},
 		{
+			name:             "explicitly empty slice",
+			secretNamespaces: []string{},
+			valid:            false,
+		},
+		{
 			name:             "valid namespaces",
 			secretNamespaces: []string{"sample-space", "kcp-system"},
 			valid:            true,
@@ -170,7 +175,6 @@ func TestSecretNamespacesFlag(t *testing.T) {
 				t.Fatalf("Failed to parse flags: %v", err)
 			}
 
-			opts.RecordParsedFlags(flags)
 			opts.Namespace = "kcp-system"
 			opts.KcpKubeconfig = testKcpKubeconfig
 			opts.APIExportEndpointSliceRef = "my-endpoint-slice"
